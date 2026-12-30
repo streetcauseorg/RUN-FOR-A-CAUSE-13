@@ -60,7 +60,11 @@ export default function Portal(){
   save(result)
   if(!result.me)go("Dashboard")
  }
- useEffect(()=>{load().catch(()=>tell("Could not load the portal. Please refresh."))},[])
+ function retry(){
+  tell("")
+  load().catch(e=>tell(e.message||"Please try again later."))
+ }
+ useEffect(()=>{retry()},[])
  useEffect(()=>{
   if(!data?.me)return
   const timer=setInterval(()=>load().catch(()=>{}),20000)
@@ -82,7 +86,7 @@ export default function Portal(){
   run({...Object.fromEntries(new FormData(form)),action},done||(()=>form.reset()))
  }
  const message=<div role="status" className="message">{busy?"Working...":notice}</div>
- if(!data)return <main className="narrow">{notice||"Loading portal..."}</main>
+ if(!data)return <><Brand/><main className="narrow"><section className="panel"><h1>RFC 13</h1>{notice?<><h2>Volunteer portal unavailable</h2><p role="alert">{notice}</p><button className="primary" onClick={retry}>Try again</button><p>While you wait, you can explore the sample portal. It uses fictional records and cannot accept payments.</p><a className="button" href="/demo">Open demo</a></>:<p>Loading portal...</p>}</section></main></>
  const {me,people,orders,waiting}=data
  const logout=async()=>{await request({action:"logout"});location.replace("/")}
  if(!me)return <><Brand/>{message}<Public {...{data,run,submit}}/></>

@@ -3,8 +3,8 @@ import {useEffect,useState} from "react"
 import QRCode from "qrcode"
 export async function api(data?:any,query=""){
  const r=await fetch("/api/portal"+query,data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{cache:"no-store"})
- const result=await r.json()
- if(!r.ok)throw Error(result.error)
+ const result=await r.json().catch(()=>null)
+ if(!r.ok||result===null)throw Error(result?.code?"Service reference: "+result.code:result?.error||"The server did not respond. Please try again later.")
  return result
 }
 export const money=(units:number)=>"₹"+(units*100).toLocaleString("en-IN")

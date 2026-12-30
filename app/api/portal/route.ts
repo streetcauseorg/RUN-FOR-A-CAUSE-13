@@ -89,8 +89,9 @@ async function perform(d,m,b,local){
  throw Error("Unknown action.")
 }
 async function handle(req:NextRequest){
- const db=await database()
+ let db
  try{
+  db=await database()
   const m=await identity(db,req.cookies.get("rfc_session")?.value||"")
   const local=!process.env.VERCEL&&process.env.RFC_SETUP==="local"&&req.headers.get("host")==="127.0.0.1:3014"&&!req.headers.get("forwarded")&&!req.headers.get("x-real-ip")
   let result
@@ -105,7 +106,14 @@ async function handle(req:NextRequest){
   }
   return Response.json(result,{headers:{"Cache-Control":"no-store"}})
  }catch(e){
+  if(!db || req.method==="GET"&&!req.nextUrl.search || e?.code){
+   const code=!(process.env.DATABASE_URL||process.env.POSTGRES_URL)?"DB_URL_MISSING":
+    ["42P01","3F000"].includes(e?.code)?"DB_SCHEMA_MISSING":
+    e?.code==="28P01"?"DB_AUTH_FAILED":e?.code==="42501"?"DB_PERMISSION_DENIED":"DB_UNAVAILABLE"
+   console.error("Portal startup or query failed",code,e?.code||"")
+   return Response.json({error:"Volunteer services are temporarily unavailable.",code},{status:503,headers:{"Cache-Control":"no-store"}})
+  }
   return Response.json({error:e instanceof Error&&e.constructor===Error&&!e.message.includes("SQL")&&!e.message.includes("constraint")?e.message:"Please check your details."},{status:400})
- }finally{db.release()}
+ }finally{db?.release()}
 }
 export const GET=handle,POST=handle
