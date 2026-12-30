@@ -1,0 +1,17 @@
+.next/
+node_modules/
+.env*
+preview.png
+
+.local-data/
+
+.vercel/
+.vercel-preview/
+Resources/
+next-env.d.ts
+*.tsbuildinfo
+*.sqlite*
+*.log
+
+__pycache__/
+supabase/.temp/
