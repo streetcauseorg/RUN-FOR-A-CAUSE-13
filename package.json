@@ -6,7 +6,9 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
     "test": "node --test tests/*.mjs",
-    "db:migrate": "node --env-file-if-exists=.env.local lib/migrate.mjs"
+    "db:migrate": "node --env-file-if-exists=.env.local lib/migrate.mjs",
+    "db:backup": "node --env-file-if-exists=.env.local lib/backup.mjs",
+    "db:restore": "node --env-file-if-exists=.env.local lib/restore.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",

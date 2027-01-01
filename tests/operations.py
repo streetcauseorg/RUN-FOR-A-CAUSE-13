@@ -48,7 +48,7 @@ with postgres() as base,sync_playwright() as pw:
    s,b=self.call("/api/account" if action in ("login","change") else "/api/portal",json.dumps(dict(f,action=action)).encode())
    assert (s==200)==ok,(action,f,s,b[:200])
    return json.loads(b)
-  def view(self):return json.loads(self.call("/api/portal")[1])
+  def view(self,name="",**k):return json.loads(self.call("/api/portal"+(f"?view={name}"+"".join(f"&{a}={b}" for a,b in k.items()) if name else ""))[1])
  def wait(test,what):
   for _ in range(50):
    if test():return
@@ -118,16 +118,16 @@ with postgres() as base,sync_playwright() as pw:
   admin.post("edit",id=ids["L1"],name="Person L1",phone="9000000066",email="p6@example.test",college="Test")
   assert not seller.view().get("me")
   seller.post("login",login="9000000066",password=password)
-  assert len(seller.view()["orders"])==1
+  assert len(seller.view("sales")["rows"])==1
   for action in ("edit","move","handover","toggle","reassign","retryMail"):seller.post(action,False,id=ids["L2"],parent=ids["L2b"])
   # move: sales follow, wrong levels refused
   admin.post("move",False,id=ids["L1"],parent=ids["L4"]);admin.post("move",False,id=ids["L1"],parent=ids["L1"])
   admin.post("move",id=ids["L1"],parent=ids["L2b"])
-  assert [o["id"] for o in other.view()["orders"]]==[first]
+  assert [o["id"] for o in other.view("report",kind="All")["rows"]]==[first]
   # a deactivated L2's requests can be reassigned or handed over
   def apply(n):Client().post("register",name=f"Applicant {n}",phone=f"91000000{n}",email=f"a{n}@example.test",college="Test",parent=ids["L2"],password=password)
   apply(10);apply(11);admin.post("toggle",id=ids["L2"])
-  waiting=admin.view()["waiting"];assert len(waiting)==2
+  waiting=admin.view("requests")["rows"];assert len(waiting)==2
   admin.post("decide",False,number=waiting[0]["number"],decision="Approve")
   admin.post("reassign",False,number=waiting[0]["number"],parent=ids["L4"])
   admin.post("reassign",number=waiting[0]["number"],parent=ids["L2b"]);admin.post("decide",number=waiting[0]["number"],decision="Approve")
@@ -148,10 +148,10 @@ with postgres() as base,sync_playwright() as pw:
     if width<896:p.locator(".menu-button").click()
     p.locator("nav a").filter(has_text=label).first.click()
    fits=lambda:p.evaluate("document.documentElement.scrollWidth")<=width
-   nav("Volunteers");p.fill("[type=search]",ids["new"]);p.get_by_text("Edit or move").click()
+   nav("Volunteers");p.fill("[type=search]",ids["new"]);p.get_by_text("1 volunteers",exact=True).wait_for();p.get_by_text("Edit or move").click()
    p.fill("[name=college]",f"College {width}");assert fits()
    p.get_by_text("Save details").click();p.get_by_text("Saved "+ids["new"]).wait_for();p.get_by_text(f"College {width}",exact=False).wait_for()
-   p.fill("[type=search]","");p.locator("main select").first.select_option("Not signed in yet");assert p.get_by_text("Has not chosen a password yet").count()==p.locator(".cards li").count()>0
+   p.fill("[type=search]","");p.locator("main select").first.select_option("Not signed in yet");wait(lambda:p.get_by_text("Has not chosen a password yet").count()==p.locator(".cards li").count()>1,"filter");assert p.get_by_text("Has not chosen a password yet").count()==p.locator(".cards li").count()>0
    nav("Email queue");p.locator("main select").select_option("Sent");p.get_by_text("Older").click();p.get_by_text("Newer").wait_for();assert fits()
    nav("Pending Approvals");p.get_by_text("Screen Applicant").wait_for();assert fits()
   p.get_by_role("button",name="Approve").click();p.get_by_text("Approved ·").wait_for()

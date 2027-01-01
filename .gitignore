@@ -4,6 +4,7 @@ node_modules/
 preview.png
 
 .local-data/
+backups/
 
 .vercel/
 .vercel-preview/

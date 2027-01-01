@@ -1,5 +1,6 @@
 import {run} from "../../../lib/db.mjs"
 import {NextRequest,NextResponse} from "next/server"
+import {sameOrigin,visitor} from "../../../lib/guard.mjs"
 import {account,database,authenticate,hash,findPhone} from "../../../lib/accounts.mjs"
 const reply=(role=null as string|null,status=200)=>NextResponse.json({role},{status,headers:{"Cache-Control":"no-store"}})
 export async function GET(req:NextRequest){
@@ -10,7 +11,7 @@ export async function GET(req:NextRequest){
 }
 export async function POST(req:NextRequest){
  const origin=req.headers.get("origin")
- if(!origin||new URL(origin).host!==req.headers.get("host")||req.headers.get("content-type")!=="application/json")return reply(null,403)
+ if(!sameOrigin(req)||req.headers.get("content-type")!=="application/json")return reply(null,403)
  const body=await req.json().catch(()=>null)
  if(!body)return reply(null,400)
  const token=req.cookies.get("rfc_session")?.value||""
@@ -27,7 +28,8 @@ export async function POST(req:NextRequest){
   const login=body.login??body.phone
   const phone=change?(await account(db,token))?.phone:typeof login==="string"&&login.length<=200?await findPhone(db,login):null
   if(typeof phone!=="string"||!/^(\d{10}|[^\s@]+@[^\s@]+)$/.test(phone)||typeof body.password!=="string"||body.password.length>200||change&&(typeof body.next!=="string"||body.next.length<8||body.next.length>200||body.next===body.password||body.next===phone))return reply(null,400)
-  const result=await authenticate(db,phone,body.password,change?body.next:null,!change&&login.includes("@"))
+  const result=await authenticate(db,phone,body.password,change?body.next:null,!change&&login.includes("@"),visitor(req))
+  if(result==="wait")return reply(null,429)
   if(!result)return reply(null,401)
   const res=reply(result.role)
   res.cookies.set("rfc_session",result.token,{...opts,maxAge:28800})

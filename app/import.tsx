@@ -16,7 +16,7 @@ export function SheetImport({reload}){
    if(commit){set(null);await reload()}
   }catch(e){tell(e.message)}finally{wait(false)}
  }
- return <><p>Upload an XLSX or CSV file with Name, Phone, Email, College, Level and Reports to. Use a senior’s phone or existing volunteer number. Leave the senior blank for L8.</p>
+ return <><p>Upload an XLSX or CSV file up to 4 MB with Name, Phone, Email, College, Level and Reports to. Use a senior’s phone or existing volunteer number. Leave the senior blank for L8.</p>
  <input type="file" accept=".csv,.xlsx" disabled={busy} onChange={e=>{set(e.target.files[0]);show([]);tell("")}}/>
  <button disabled={!file||busy} onClick={()=>send()}>Preview</button>
  {file&&rows.some(r=>!r.error)&&<button disabled={busy} className="primary" onClick={()=>send(true)}>Import valid rows</button>}

@@ -2,7 +2,8 @@ import {useState} from "react"
 
 export async function request(body:object){
  const response=await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
- if(!response.ok)throw Error("Account request failed")
+ if(response.status===429)throw Error("Too many wrong tries. Wait 10 minutes, or ask the Admin to reset your password.")
+ if(!response.ok)throw Error()
  return (await response.json()).role
 }
 export function AccountForm({change=false,first=false,done}:{change?:boolean,first?:boolean,done?:(role:string)=>void}){
@@ -20,7 +21,7 @@ export function AccountForm({change=false,first=false,done}:{change?:boolean,fir
    form.reset()
    if(change)set("Password updated. Other sessions have been signed out.")
    done?.(role)
-  }catch{set(change?"Could not update the password. Check your current password. Your new password cannot be your mobile number.":"Check your email ID and password, or try again later. For your first sign-in, use your email ID.")}
+  }catch(e){set(e.message||(change?"Could not update the password. Check your current password. Your new password cannot be your mobile number.":"Check your email ID and password, or try again later. For your first sign-in, use your email ID."))}
   finally{wait(false)}
  }}>
  {!change&&<label className="field">Email ID or phone number<input name="login" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={200} autoComplete="username" required/></label>}

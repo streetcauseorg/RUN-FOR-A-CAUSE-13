@@ -6,7 +6,7 @@ This document lists what the portal must fix or add before launch, how each fix 
 
 ## Progress
 
-Work is on the local branch `portal-fixes`. Nothing is published yet.
+Work is on the branch `portal-fixes`, pushed for review. It is not merged into `main` yet.
 
 | Stage A item | Status |
 |---|---|
@@ -17,12 +17,19 @@ Work is on the local branch `portal-fixes`. Nothing is published yet.
 | SEC-1 Survive a dropped database connection | Built |
 | EML-1 to EML-5, VER-1 Automatic email, search, resend, recovery (Stage B) | Built. Needs real email settings and a scheduler |
 | ADM-1 to ADM-4, ADM-9 Edit, move, hand over, reset, replace, recover Admin (Stage B) | Built |
+| ADM-10 Change a volunteer's level | Built |
+| SEC-2 to SEC-5 Limits and browser protection (Stage C) | Built |
+| SEC-6, SEC-7 Backups and alerts (Stage C) | Tools built. Daily schedule, email and an outside monitor still to be connected |
+| VER-2 to VER-4, PERF-1 to PERF-4 Speed and size (Stage C) | Built |
+| UI-1 to UI-3 Addresses, receipt, short numbers (Stage C) | Built |
+| PAY-7 Live payments (Stage C) | Built, switched off |
+| VER-5 to VER-7, PERF-5 Hosting (Stage C) | Open. Need the Vercel site |
 | ONB-3, ONB-4 Stuck requests and unused accounts (Stage B) | Built |
 | ONB-1, EML-3 First sign-in for imported and added volunteers (Stage B) | Built |
 
-Stage A still has to pass with real Razorpay test keys before it is accepted. Stage B still has to send real emails through the chosen mail provider, and a 2,000-row import must be emailed in full.
+Stage C is not accepted until the load test passes on real hosting and a real backup has been restored. Stage A still has to pass with real Razorpay test keys before it is accepted. Stage B still has to send real emails through the chosen mail provider, and a 2,000-row import must be emailed in full.
 
-**To confirm on Supabase:** when many people register at the same moment, a few requests fail with a database error and have to be repeated. It happened with the code before and after Stage A. It is probably a limit of the small test database, but a burst test on the real Supabase project must confirm that.
+**To confirm on Supabase:** when many people register at the same moment, a few requests fail with a database error and have to be repeated. It happened with the code before and after Stage A. It is probably a limit of the small test database, and over 400 read-only requests in bursts of up to 60 on the real Supabase project gave no errors. A burst of real registrations there is still to be tested, before any real people are added.
 
 ## Decisions made on 2 January 2027
 
@@ -136,7 +143,7 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 
 ### PAY-7 Support live payments
 
-**Required:** add a separate live mode that accepts only live keys. Switch it on after PAY-1 to PAY-6 pass in Razorpay's test mode.
+**Built, switched off.** `RFC_PAYMENTS=razorpay-live` accepts only live keys, needs an `https` site address, and never works on a Vercel preview. Switch it on after PAY-1 to PAY-6 pass in Razorpay's test mode, and use a database that holds no test sales.
 
 ### PAY-8 One tap, one sale
 
@@ -182,7 +189,7 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 | ADM-3 | Built | Admin finds the volunteer by ID and clicks Reset password. Their password becomes their mobile number, they are signed out everywhere, and any sign-in block is cleared. At the next sign-in they must choose a new password before they can do anything else |
 | ADM-9 | Built | A locked-out Admin sets a new password by running `create-account.ps1` again with their own phone number and ADMIN, from a computer with database access |
 | ADM-4 | Built | Replace the L8 or L6: deactivate the old one, add the new one, then hand over the old one's team |
-| ADM-10 | Decision | Should Admin be able to change a volunteer's level, such as promoting an L1 to L2? This is not built |
+| ADM-10 | Built | Admin changes a volunteer's level in Volunteers, under Edit or move. They keep their number, password and own sales, and those sales count for the new senior. Anyone with a team or waiting requests must hand them over first. Decided on 2 January 2027 |
 | ADM-5 | High | Filter transactions by status, type and date |
 | ADM-6 | Medium | Set level titles and show them on ID cards, dashboards and reports |
 | ADM-7 | Medium | Replace the three logos |
@@ -193,12 +200,12 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 | ID | Priority | Now | Required |
 |---|---|---|---|
 | SEC-1 | Critical | A dropped idle database connection stops the server | Add an error handler to the connection pool in `lib/db.mjs`. Broken connections are logged and replaced |
-| SEC-2 | High | 15 of 15 rapid registrations were accepted | Limit registrations and reset requests per network address |
-| SEC-3 | High | Six wrong passwords block that phone for 10 minutes, so a stranger can lock a volunteer out | Limit by phone and network address together, and slow down repeated attempts |
-| SEC-4 | High | No browser protection headers | Add content-security, anti-framing and no-sniff headers |
-| SEC-5 | Low | A malformed request origin causes a server error | Refuse it cleanly with a 403 |
-| SEC-6 | High | No backups are set up in this version | Daily Supabase backup, 30 days kept, a second copy elsewhere, and one tested restore. Check what the chosen Supabase plan includes |
-| SEC-7 | High | No monitoring | Alert on server errors, failed emails and payments needing review |
+| SEC-2 | Built | 15 of 15 rapid registrations were accepted | One network can send 60 registrations, 30 password changes by reset link and 10 reset requests an hour. The limits are generous because a whole college can share one Wi-Fi address |
+| SEC-3 | Built | Six wrong passwords blocked that phone for 10 minutes, so a stranger could lock a volunteer out | Six wrong tries block that account for 10 minutes on that network only, with growing delays from the third. Guessing spread over many networks is stopped after 30 tries, except on a network the person has used before |
+| SEC-4 | Built | No browser protection headers | Only the portal's own scripts can run, no other site can frame it, and file types cannot be disguised. When camera scanning returns, allow the camera in `next.config.mjs` |
+| SEC-5 | Built | A malformed request origin caused a server error | Refused with a 403 |
+| SEC-6 | Tool built, schedule open | Supabase's free plan has no automatic backups | `npm run db:backup` saves every record to one file, checks it and keeps 30 days. `npm run db:restore` puts it into an empty database. Tested on a test database. Still to do: run it daily, keep a second copy elsewhere, and restore one real backup |
+| SEC-7 | Built, not connected | No monitoring | Server errors, emails that failed for good and payments needing review are listed in Needs review and emailed to Admin, at most once an hour. `/api/health` lets an outside monitor notice when the database or scheduler stops. It needs email, the scheduler and a monitor to be set up |
 | SEC-8 | Closed | L2s and L4s can export buyers' phone and email for their own team | Keep this. Decided on 2 January 2027 |
 
 ### Running on Vercel
@@ -206,11 +213,11 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 | ID | Priority | Required |
 |---|---|---|
 | VER-1 | Built, not connected | Call `/api/cron` every minute to send queued emails and check expired sales. Vercel's free plan allows scheduled jobs only once a day, so the setup guide shows how to use Supabase's scheduler. Confirm it is available on the plan in use |
-| VER-2 | Critical | Keep every reply under 4.5 MB, Vercel's standard limit. The L8 dashboard reached 4.9 MB with 20,000 sales, so it may stop loading. PERF-1 and PERF-2 fix this |
-| VER-3 | High | Limit import files to 4 MB. The portal accepts up to 5 MB today, but Vercel's standard limit for uploads is 4.5 MB |
-| VER-4 | High | Keep sign-in and registration limits in the database, because Vercel runs several copies of the site |
+| VER-2 | Built | Every screen is now a few kilobytes. The Excel file is sent as it is written, which Vercel's limit does not apply to |
+| VER-3 | Built | Import files are limited to 4 MB |
+| VER-4 | Built | Sign-in and registration limits are kept in the database |
 | VER-5 | High | Set `DATABASE_URL`, `RFC_BASE_URL`, the Razorpay keys and the email settings in Vercel. Without `RFC_BASE_URL`, emailed links point to `127.0.0.1` |
-| VER-6 | High | Use separate databases and keys for preview and live sites |
+| VER-6 | Rule built, setup open | Use separate databases and keys for preview and live sites. The portal refuses real payments on a Vercel preview |
 | VER-7 | Critical | Get written confirmation from Vercel that the free plan may be used. Its terms limit the Hobby plan to "personal or non-commercial use", and this portal sells passes. If Vercel says no, use Pro or Street Cause's own server |
 
 SEC-1 still matters on Vercel. A crash there affects one running copy rather than the whole site, but people using that copy see errors.
@@ -231,19 +238,19 @@ The Check-in page now has only a pass code box. The code inside the pass QR is 6
 
 | ID | Priority | Required |
 |---|---|---|
-| PERF-1 | Critical | Calculate totals, team counts and rankings in the database instead of sending every sale to the browser |
-| PERF-2 | Critical | Load sales and volunteers 50 at a time, with search done on the server |
-| PERF-3 | High | Refresh only a small summary, every 60 seconds and only while the page is visible |
-| PERF-4 | High | Do not hold a database connection while waiting for Razorpay, email or password checks. Only 3 connections are available per server |
-| PERF-5 | High | Repeat the load test on real hosting at 100, 250 and 500 people with 100,000 sales |
+| PERF-1 | Built | Totals, team counts and rankings are calculated in the database. 812 comparisons with the earlier calculation matched, on random teams and sales |
+| PERF-2 | Built | Sales, volunteers, requests, audit log and reports load 50 at a time, with search on the server |
+| PERF-3 | Built | Once a minute, and only while the page is visible, the portal refreshes its small summary and an open Dashboard. An unpaid sale that is open is checked every 10 seconds |
+| PERF-4 | Built | A database connection is held only while a statement or transaction runs. Each running copy of the site may use 8 |
+| PERF-5 | Open | Repeat the load test on real hosting at 100, 250 and 500 people with 100,000 sales. On a laptop with 100,000 sales: no screen over 10 KB, one L1 dashboard 11 ms, 30 at once 0.1 s (1.2 s before), the full Excel file 11 s. On the real Supabase from a laptop, 60 read-only requests at once took about 1 second with no errors. Choose the Vercel region nearest the Supabase region |
 
 ### Screens
 
 | ID | Priority | Now | Required |
 |---|---|---|---|
-| UI-1 | High | The phone Back button leaves the portal, and refreshing returns to the Dashboard | Each screen has its own address |
-| UI-2 | High | The published pass has no volunteer name, and the receipt has no payment ID or volunteer name | The local mock pass now shows every item the BRD lists. The receipt still needs its payment ID and volunteer name |
-| UI-3 | High | Booking numbers look like `RFC13-P-d9c504e1790188310468` | Use `RFC13-P-00126` and `RFC13-D-00065` |
+| UI-1 | Built | The phone Back button left the portal, and refreshing returned to the Dashboard | Each screen, sale and team member has its own address. Search and page number are kept too |
+| UI-2 | Built | The pass had no volunteer name, and the receipt had no payment ID or volunteer name | Both show every item the BRD lists |
+| UI-3 | Built | Booking numbers looked like `RFC13-P-d9c504e1790188310468` | `RFC13-P-00126` and `RFC13-D-00065`. Numbers are given when a sale starts, so unpaid sales leave gaps. Older sales keep their numbers |
 | UI-4 | Medium | The ID card has no logos in the card and only a print button | Add logos and an image download |
 | UI-5 | Medium | My Sales has no status filter | Add All, Paid, Pending, Expired and Refunded |
 | UI-6 | Medium | No leaderboard images | 1080 × 1920 images for L6 and L8, with the top 50 L1s across three |
@@ -251,7 +258,7 @@ The Check-in page now has only a pass code box. The code inside the pass QR is 6
 | UI-8 | Medium | The dashboard shows one combined number of volunteers | Show L4, L2 and L1 counts separately, and the number of donations beside donation units |
 | UI-9 | Low | Losing the connection shows "Failed to fetch" | "You appear to be offline. Nothing was saved. Please try again." |
 | UI-10 | Low | A negative amount previews as `₹-500` | Show a hint instead. The sale is already refused |
-| UI-11 | Low | The login page says "Volunteer portal ? Test environment" | Replace the stray `?` with `·`, and remove test wording in live mode |
+| UI-11 | Built | The login page said "Volunteer portal ? Test environment" | The stray `?` is gone, and test wording disappears in live mode |
 | UI-12 | Low | Unknown addresses show a plain error page | A branded page with a link home |
 | UI-13 | Low | Dates appear as `2027-02-28` | `28 February 2027` |
 

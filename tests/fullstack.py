@@ -81,7 +81,10 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
    w=openpyxl.load_workbook(BytesIO(response.body()))
    assert w.worksheets[1].max_column==count
    w.close()
-  p.reload()
+  p.reload() # refreshing stays on the sale
+  p.get_by_role("heading",name="Sale details").wait_for()
+  click("Menu")
+  click("Dashboard")
   p.wait_for_selector(".bib strong")
   assert p.locator(".bib strong").inner_text()=="3"
   click("Menu")
@@ -92,9 +95,9 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   w=openpyxl.load_workbook(path)
   assert w["All sales"]["J2"].value==300
   w.close()
-  snapshot=lead.request.get(url+"/api/portal").json()
-  assert len(snapshot["orders"])==1
-  post(lead,"detail",False,id=snapshot["orders"][0]["id"])
+  sales=lead.request.get(url+"/api/portal?view=report&kind=All").json()["rows"]
+  assert len(sales)==1
+  post(lead,"detail",False,id=sales[0]["id"])
   post(volunteer,"forgot",phone="9000000005")
   link=subprocess.check_output(["node","--input-type=module","-e","""import {database,one} from './lib/db.mjs';const d=await database();console.log((await one(d,"SELECT body FROM rfc13.mail WHERE subject='RFC 13 password reset' ORDER BY id DESC LIMIT 1")).body);d.release()"""],env=env,text=True).strip()
   reset=link.split("?reset=")[1]
@@ -102,7 +105,7 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   post(volunteer,"reset",False,token=reset,password=password+"2")
   assert not volunteer.request.get(url+"/api/portal").json().get("me")
   post(volunteer,"login",phone="9000000005",password=password+"1")
-  post(admin,"toggle",id=snapshot["orders"][0]["owner"])
+  post(admin,"toggle",id=sales[0]["owner"])
   assert not volunteer.request.get(url+"/api/portal").json().get("me")
   csv=("Name,Email,Phone,College,Level,Reports to\nMember,one@example.test,9000000022,Test,L1,"+parent+"\nDuplicate,one@example.test,9000000022,Test,L1,"+parent+"\n").encode()
   for commit in ["no","yes"]:

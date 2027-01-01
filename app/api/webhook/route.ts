@@ -1,13 +1,14 @@
 import {database} from "../../../lib/accounts.mjs"
 import {settle,refund} from "../../../lib/orders.mjs"
-import {paymentMode} from "../../../lib/razorpay.mjs"
+import {problem} from "../../../lib/guard.mjs"
+import {paymentMode,viaRazorpay} from "../../../lib/razorpay.mjs"
 import {sendSoon} from "../../../lib/mail.mjs"
 import {after} from "next/server"
 import {createHmac,timingSafeEqual} from "node:crypto"
 // 200 means "stop sending this". 500 asks Razorpay to try again later.
 export async function POST(req:Request){
  const key=process.env.RAZORPAY_WEBHOOK_SECRET,mode=paymentMode()
- if(!key||mode!=="razorpay-test")return new Response(null,{status:403})
+ if(!key||!viaRazorpay(mode))return new Response(null,{status:403})
  const raw=Buffer.from(await req.arrayBuffer())
  const actual=Buffer.from(req.headers.get("x-razorpay-signature")||"","hex")
  const expected=createHmac("sha256",key).update(raw).digest()
@@ -28,6 +29,7 @@ export async function POST(req:Request){
   return Response.json({result})
  }catch(e){
   console.error("Payment confirmation failed",body.event,e.code||e.message)
+  await problem("Payment confirmation failed",e.code||e.message)
   return new Response(null,{status:500})
  }finally{d?.release()}
 }

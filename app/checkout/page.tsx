@@ -22,8 +22,9 @@ export default function Checkout(){
  <h1>{ticket?r.type==="Pass"?"Group pass":"Donation receipt":"Test checkout"}</h1>
  {isPass?<Pass pass={r} ticket={ticket}/>:<section className="bib"><span>{r.name}</span><strong>{money(r.units)}</strong><span>{r.units} {r.type==="Pass"?"passes":"donation units"}</span>
  {ticket&&r.type==="Donation"&&<span>Thank you. No entry rights or 80G certification.</span>}
- <span>{r.id}</span><span>{r.paid?time(r.paid):r.status}</span></section>}
- <p>Test environment · No real payment or event entry.</p>
+ {!ticket&&<span>{r.id} · {r.status}</span>}</section>}
+ {ticket&&!isPass&&<dl className="details">{[["Receipt number",r.id],["Payment ID",r.payment],["Paid",time(r.paid)+" IST"],["Your volunteer",r.volunteer]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+ {(!ticket||r.test)&&<p>Test environment · No real payment or event entry.</p>}
  {ticket?<button className="primary" onClick={()=>print()}>Print or save PDF</button>:r.status==="Pending"&&<><p>Expires {time(r.expires)} IST</p><button className="primary" onClick={async()=>{try{await api({action:"simulate",code:new URLSearchParams(location.search).get("code")});await load()}catch(e){fail(e.message)}}}>Simulate buyer payment</button></>}
  </>}
  </main></>

@@ -5,6 +5,8 @@ mkdirSync(root+"/app/demo",{recursive:true})
 for(const name of ["layout.tsx","style.css","workbook.ts","sales.mjs","extras.tsx","sample.json","templates.json"]){
  copyFileSync("app/"+name,root+"/app/"+name)
 }
+// The sample is plain files, so its pages are not made fresh for each visit.
+writeFileSync(root+"/app/layout.tsx",readFileSync(root+"/app/layout.tsx","utf8").replace(/.*connection.*\r?\n/g,""))
 cpSync("public",root+"/public",{recursive:true})
 let s=readFileSync("app/demo/page.tsx","utf8").replaceAll("\r","")
 s=s.replace(/import \{AccountForm,request\}.*\n/,"")

@@ -1,18 +1,21 @@
 import {NextRequest,after} from "next/server"
 import {forgot,reset,adminReset} from "../../../lib/recovery.mjs"
 import {database,random,provision} from "../../../lib/accounts.mjs"
-import {one,run,log,identity,check,register,decide,snapshot,settings,transaction} from "../../../lib/portal.mjs"
+import {one,run,log,identity,check,register,decide,summary,settings,transaction} from "../../../lib/portal.mjs"
 import {order,gate,settle,recheck,resend} from "../../../lib/orders.mjs"
 import {paymentMode} from "../../../lib/razorpay.mjs"
 import {listMail,sendNow,sendSoon,retryFailed} from "../../../lib/mail.mjs"
-import {edit,move,handover,toggle,reassign} from "../../../lib/people.mjs"
+import {edit,move,relevel,handover,toggle,reassign} from "../../../lib/people.mjs"
+import {show} from "../../../lib/views.mjs"
+import {sameOrigin,visitor,limitAction,problem} from "../../../lib/guard.mjs"
 
 async function view(d,m,b){
  if(b.ticket){
-  const row=await one(d,"SELECT o.id,o.name,o.units,o.type,o.status,o.paid,o.used,m.name AS volunteer FROM rfc13.orders o JOIN rfc13.members m ON m.id=o.owner WHERE o.token=$1 AND o.status='Paid'",b.ticket)
+  const row=await one(d,"SELECT o.id,o.name,o.units,o.type,o.status,o.paid,o.used,o.payment,o.provider,m.name AS volunteer FROM rfc13.orders o JOIN rfc13.members m ON m.id=o.owner WHERE o.token=$1 AND o.status='Paid'",b.ticket)
   check(row,"Document unavailable.")
   const config=await settings(d)
-  return {...row,event:config.event||"2027-02-28",venue:config.venue||"To be confirmed"}
+  const {provider,...pass}=row
+  return {...pass,test:provider!=="razorpay-live",event:config.event||"2027-02-28",venue:config.venue||"To be confirmed"}
  }
  if(b.code){
   check(paymentMode()==="sandbox")
@@ -21,9 +24,12 @@ async function view(d,m,b){
   if(r.status==="Pending"&&Date.now()>=r.expires)r.status="Expired"
   return r
  }
- return await snapshot(d,m)
+ if(b.view==="brief")return await summary(d,m,true)
+ if(b.view)return await show(d,m,b)
+ return await summary(d,m)
 }
-async function perform(d,m,b,local){
+async function perform(d,m,b,local,who){
+ if(["register","forgot","reset"].includes(b.action))await limitAction(d,b.action,who)
  if(b.action==="setup"){
   check(local&&typeof b.password==="string"&&typeof b.phone==="string"&&!await one(d,"SELECT 1 FROM rfc13.users WHERE volunteer='ADMIN'"))
   check(typeof b.email==="string"&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email),"Enter a valid administrator email.")
@@ -71,6 +77,7 @@ async function perform(d,m,b,local){
  }
  if(b.action==="edit")return await edit(d,m,b)
  if(b.action==="move")return await move(d,m,b)
+ if(b.action==="level")return await relevel(d,m,b)
  if(b.action==="handover")return await handover(d,m,b)
  if(b.action==="toggle")return await toggle(d,m,b)
  if(b.action==="reassign")return await reassign(d,m,b)
@@ -94,14 +101,14 @@ async function handle(req:NextRequest){
   const local=!process.env.VERCEL&&process.env.RFC_SETUP==="local"&&req.headers.get("host")==="127.0.0.1:3014"&&!req.headers.get("forwarded")&&!req.headers.get("x-real-ip")
   let result
   if(req.method==="GET"){
+   if(!m&&req.nextUrl.searchParams.get("view")&&req.nextUrl.searchParams.get("view")!=="brief")return Response.json({error:"Sign in again."},{status:401})
    result=await view(db,m,Object.fromEntries(req.nextUrl.searchParams))
    if(local&&!m&&!await one(db,"SELECT 1 FROM rfc13.users WHERE volunteer='ADMIN'"))result.setup=true
   }
   else{
-   const origin=req.headers.get("origin")
-   check(origin&&new URL(origin).host===req.headers.get("host")&&req.headers.get("content-type")==="application/json")
+   if(!sameOrigin(req)||req.headers.get("content-type")!=="application/json")return Response.json({error:"Access denied"},{status:403})
    const body=await req.json()
-   result=await perform(db,m,body,local)
+   result=await perform(db,m,body,local,visitor(req))
    if(["simulate","resend","register","decide","add","detail","retryMail"].includes(body.action))after(()=>sendSoon())
   }
   return Response.json(result,{headers:{"Cache-Control":"no-store"}})
@@ -112,6 +119,7 @@ async function handle(req:NextRequest){
     ["42P01","3F000"].includes(e?.code)?"DB_SCHEMA_MISSING":
     e?.code==="28P01"?"DB_AUTH_FAILED":e?.code==="42501"?"DB_PERMISSION_DENIED":"DB_UNAVAILABLE"
    console.error("Portal startup or query failed",code,e?.code||"")
+   if(process.env.DATABASE_URL||process.env.POSTGRES_URL)after(()=>problem("Server error",e?.code||e?.message))
    return Response.json({error:"Volunteer services are temporarily unavailable.",code},{status:503,headers:{"Cache-Control":"no-store"}})
   }
   return Response.json({error:e instanceof Error&&e.constructor===Error&&!e.message.includes("SQL")&&!e.message.includes("constraint")?e.message:"Please check your details."},{status:400})

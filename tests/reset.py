@@ -38,6 +38,7 @@ with postgres() as base,sync_playwright() as pw:
   for _ in range(7):post(stranger,"login",phone="9000000007",password="wrong-password")
   nav(admin,"Volunteers")
   admin.fill("[type=search]","V0007")
+  admin.get_by_text("1 volunteers",exact=True).wait_for()
   assert admin.get_by_text("Reset password",exact=True).count()==1
   admin.once("dialog",lambda d:d.accept())
   admin.get_by_text("Reset password",exact=True).click()
@@ -69,8 +70,7 @@ with postgres() as base,sync_playwright() as pw:
   assert post(stranger,"login",login=mail,password=common).status==401
   assert post(stranger,"login",phone="9000000007",password=new).ok
   nav(admin,"Audit log")
-  text=admin.locator("main").inner_text()
-  assert "Password reset · V0007" in text
+  admin.get_by_text("Password reset · V0007").first.wait_for()
   print("Admin reset, first-time password and forced change passed")
   b.close()
  finally:

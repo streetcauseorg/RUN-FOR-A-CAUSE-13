@@ -50,7 +50,7 @@ with sync_playwright() as pw:
   nav('Dashboard')
   assert p.locator('.bib strong').inner_text()=='88'
   nav('My ID Card')
-  p.wait_for_function("document.querySelector('.card-image').naturalWidth > 0")
+  p.locator('.card-image').evaluate("i=>i.decode()")
   with p.expect_download():p.get_by_text('Download ID card').click()
   nav('Resources')
   assert p.locator('.resource-grid button').count()==4

@@ -62,7 +62,7 @@ with postgres() as base,TemporaryDirectory() as tmp:
   assert credit(wrong,pay("p4",10000))==(200,"needs-review") and row(wrong)["status"]=="Pending"
   assert credit(a,pay("p5"))==(200,"needs-review")
   assert credit(wrong,pay("p4b"))==(200,"paid")
-  issues=json.loads(urllib.request.urlopen(urllib.request.Request(url+"/api/portal",headers=dict(Cookie=admin))).read())["issues"]
+  issues=json.loads(urllib.request.urlopen(urllib.request.Request(url+"/api/portal?view=review",headers=dict(Cookie=admin))).read())["rows"]
   assert {i["payment"] for i in issues}=={"p4","p5"}
   assert hook("payment_link.paid",payment=pay("p6"),payment_link=dict(id="plink_other"))==(200,"not-ours")
   # refunds: partial, then full, then before the payment

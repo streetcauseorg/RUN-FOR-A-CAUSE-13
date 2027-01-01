@@ -8,7 +8,7 @@ Use Node 24. Install dependencies with npm ci. Select the Supabase project dedic
 
 1. In Supabase Connect, copy the transaction pooler URI (port 6543) for DATABASE_URL. Use the session pooler (port 5432) or direct connection for DIRECT_URL. Use the actual URI values, including a percent-encoded database password. Keep both in the ignored .env.local file, never in NEXT_PUBLIC variables.
 2. Run npm run db:migrate once against the intended project, or run each file in supabase/migrations, in name order, through the Supabase SQL editor. Run it again after every update; repeating it is safe. The script creates the private rfc13 schema, tables, indexes and volunteer number sequence. Use the schema owner for the application connection. RLS is enabled and there are no browser-facing policies.
-3. For Vercel set DATABASE_URL in the server environment and redeploy. The migration can be applied locally. DIRECT_URL is not needed at runtime. If your endpoint uses a private CA, supply its PEM in SUPABASE_DB_CA. Certificate verification stays enabled for remote connections.
+3. For Vercel set DATABASE_URL in the server environment and redeploy. The migration can be applied locally. DIRECT_URL is not needed at runtime. Supabase's public certificate is built in, so no certificate setting is needed. SUPABASE_DB_CA is only for a different database provider with its own certificate. Certificate verification stays enabled for remote connections.
 4. Bootstrap the administrator from your local shell with the database configured. Run .\create-account.ps1 -Phone YOUR_TEN_DIGIT_NUMBER -Volunteer ADMIN and enter a fresh password at the prompt. Alternatively use the local setup page below with a recovery email. Do not enable local setup or sandbox payments on Vercel.
 5. No SQLite accounts, sessions, sales or credentials are copied automatically. Keep any earlier local database private. Check the target project before creating accounts.
 
@@ -26,7 +26,7 @@ Run npm run build after code changes. For isolated local testing with a developm
 1. Choose Set up administrator on the login page. This option is available only for the local setup host while no ADMIN user exists. Use a ten-digit phone and a unique test password. Sign in.
 2. Set the event details, approved public copy, terms and official HTTPS resource links in Settings.
 3. Add L8, L6, L4 and L2 in that order using Add volunteer. Assign each person to their immediate senior. L1 registration becomes available after an active L2 exists. Volunteers sign in with their email ID. Their first-time password is their mobile number, and they must replace it at first sign-in. To reset a volunteer, search for their number in Volunteers and choose Reset password.
-4. Alternatively use Import to preview a CSV or XLSX with Name, Phone, Email, College, Level and Reports to. Use an existing volunteer ID or a phone number for Reports to. A new parent in the same sheet must be referenced by phone. Imports are limited to 2,500 rows and 5 MB. Imported volunteers also sign in first with their email ID and mobile number.
+4. Alternatively use Import to preview a CSV or XLSX with Name, Phone, Email, College, Level and Reports to. Use an existing volunteer ID or a phone number for Reports to. A new parent in the same sheet must be referenced by phone. Imports are limited to 2,500 rows and 4 MB. Imported volunteers also sign in first with their email ID and mobile number.
 5. Register an L1, approve the request as the assigned L2, then sign in as the L1 and accept the terms.
 6. Create a sale. Open the checkout link on this computer and complete the test payment. Refresh status to see the ticket or receipt. Only a pass can be admitted. Use Check-in as an admin or assigned scanner. Loopback links are local to this computer.
 7. Compare team results and download reports from Reports. Reports use IST. Unrecorded historical timestamps are blank.
@@ -37,7 +37,22 @@ The local preview uses simulated checkout. Without RFC_PAYMENTS new orders are d
 
 To catch missed confirmations, have a scheduler send a POST request to /api/cron every minute with the header Authorization: Bearer followed by CRON_SECRET, a random value of at least 16 characters.
 
-Provider testing, reconciliation and production deployment remain open. Never configure live credentials here.
+Real payments use RFC_PAYMENTS=razorpay-live, which accepts live keys only, needs an https RFC_BASE_URL and never works on a Vercel preview. Do not switch it on until the payment tests pass with real test keys. Use a new database for the live site, because test sales would count in the totals. Never put live keys on a local computer.
+
+## Backups
+
+Supabase's free plan has no automatic backups. Run npm run db:backup every day. It saves all records to the backups folder, reads the file back to check it, and deletes its own files after 30 days. To save elsewhere, add the folder: npm run db:backup -- D:\rfc-backups. The files hold names, phone numbers, emails and password hashes, so keep them private. They are never committed. If the project folder is inside OneDrive, the backups folder is copied there too.
+
+To run it every day at 21:00 on this computer, run this once in PowerShell, in the project folder. The computer must be on and someone signed in.
+
+    $run=New-ScheduledTaskAction -Execute "npm.cmd" -Argument "run db:backup" -WorkingDirectory (Get-Location).Path
+    Register-ScheduledTask -TaskName "RFC 13 backup" -Action $run -Trigger (New-ScheduledTaskTrigger -Daily -At 9pm)
+
+To restore, create an empty database, set DIRECT_URL to it, run npm run db:migrate, then npm run db:restore -- backups\FILE-NAME. It refuses a database that already holds records. People sign in again afterwards.
+
+## Monitoring
+
+Point a free uptime monitor at https://YOUR-SITE/api/health and ask it to check every 5 minutes. It answers 503 when the database stops, or when the scheduler has not run for 10 minutes. Server errors, emails that failed for good and payments needing review are listed in Needs review and emailed to the Admin's address.
 
 SMTP_HOST, SMTP_USER, SMTP_PASS and RFC_BASE_URL switch on email. Delivery uses TLS on port 465. Once they are set, emails are sent automatically, so use a test mailbox and made-up people until launch. RFC_BASE_URL must be the public address, because it is used in the links. Real delivery has not been tested.
 
@@ -56,6 +71,6 @@ The five resource settings can also be supplied through RFC_L1_KIT, RFC_L2_KIT, 
 
 ## Verification
 
-Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py, python tests/reset.py and python tests/operations.py with ports 3021, 3018, 3022, 3023 and 3024 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
+Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py, python tests/reset.py, python tests/operations.py and python tests/public.py with ports 3021, 3018, 3022, 3023, 3024 and 3026 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
 
-The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, backups, data retention, large-scale load testing, event rehearsal, scanner reporting and leaderboard image generation.
+The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, scheduled backups, data retention, load testing on real hosting, event rehearsal, scanner reporting and leaderboard image generation.
