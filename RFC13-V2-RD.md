@@ -6,7 +6,7 @@ This document lists what the portal must fix or add before launch, how each fix 
 
 ## Progress
 
-Work is on the branch `portal-fixes`, pushed for review. It is not merged into `main` yet.
+Stages A to C are merged into `main`. The items marked open below still have to be finished before launch.
 
 | Stage A item | Status |
 |---|---|
@@ -19,7 +19,7 @@ Work is on the branch `portal-fixes`, pushed for review. It is not merged into `
 | ADM-1 to ADM-4, ADM-9 Edit, move, hand over, reset, replace, recover Admin (Stage B) | Built |
 | ADM-10 Change a volunteer's level | Built |
 | SEC-2 to SEC-5 Limits and browser protection (Stage C) | Built |
-| SEC-6, SEC-7 Backups and alerts (Stage C) | Tools built. Daily schedule, email and an outside monitor still to be connected |
+| SEC-6, SEC-7 Backups and alerts (Stage C) | Backups run daily at 1 am. Email and an outside monitor still to be connected |
 | VER-2 to VER-4, PERF-1 to PERF-4 Speed and size (Stage C) | Built |
 | UI-1 to UI-3 Addresses, receipt, short numbers (Stage C) | Built |
 | PAY-7 Live payments (Stage C) | Built, switched off |
@@ -204,7 +204,7 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 | SEC-3 | Built | Six wrong passwords blocked that phone for 10 minutes, so a stranger could lock a volunteer out | Six wrong tries block that account for 10 minutes on that network only, with growing delays from the third. Guessing spread over many networks is stopped after 30 tries, except on a network the person has used before |
 | SEC-4 | Built | No browser protection headers | Only the portal's own scripts can run, no other site can frame it, and file types cannot be disguised. When camera scanning returns, allow the camera in `next.config.mjs` |
 | SEC-5 | Built | A malformed request origin caused a server error | Refused with a 403 |
-| SEC-6 | Tool built, schedule open | Supabase's free plan has no automatic backups | `npm run db:backup` saves every record to one file, checks it and keeps 30 days. `npm run db:restore` puts it into an empty database. Tested on a test database. Still to do: run it daily, keep a second copy elsewhere, and restore one real backup |
+| SEC-6 | Running daily at 1 am | Supabase's free plan has no automatic backups | `npm run db:backup` saves every record to one file, checks it and keeps 30 days. `npm run db:restore` puts it into an empty database. Tested on a test database. It runs every day at 1 am on the organiser's computer. Still to do: confirm a second copy elsewhere, and restore one real backup |
 | SEC-7 | Built, not connected | No monitoring | Server errors, emails that failed for good and payments needing review are listed in Needs review and emailed to Admin, at most once an hour. `/api/health` lets an outside monitor notice when the database or scheduler stops. It needs email, the scheduler and a monitor to be set up |
 | SEC-8 | Closed | L2s and L4s can export buyers' phone and email for their own team | Keep this. Decided on 2 January 2027 |
 

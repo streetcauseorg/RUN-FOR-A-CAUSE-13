@@ -43,10 +43,11 @@ Real payments use RFC_PAYMENTS=razorpay-live, which accepts live keys only, need
 
 Supabase's free plan has no automatic backups. Run npm run db:backup every day. It saves all records to the backups folder, reads the file back to check it, and deletes its own files after 30 days. To save elsewhere, add the folder: npm run db:backup -- D:\rfc-backups. The files hold names, phone numbers, emails and password hashes, so keep them private. They are never committed. If the project folder is inside OneDrive, the backups folder is copied there too.
 
-To run it every day at 21:00 on this computer, run this once in PowerShell, in the project folder. The computer must be on and someone signed in.
+To run it every day at 1 am, run this once in PowerShell, in the project folder. The same Windows user must be signed in; a locked screen is fine. If the computer is off or asleep at 1 am, the backup runs when it is next available.
 
-    $run=New-ScheduledTaskAction -Execute "npm.cmd" -Argument "run db:backup" -WorkingDirectory (Get-Location).Path
-    Register-ScheduledTask -TaskName "RFC 13 backup" -Action $run -Trigger (New-ScheduledTaskTrigger -Daily -At 9pm)
+    $run=New-ScheduledTaskAction -Execute (Get-Command node).Source -Argument "--env-file-if-exists=.env.local lib/backup.mjs" -WorkingDirectory (Get-Location).Path
+    $set=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RunOnlyIfNetworkAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 10)
+    Register-ScheduledTask -TaskName "RFC 13 backup" -Action $run -Settings $set -Trigger (New-ScheduledTaskTrigger -Daily -At 1am)
 
 To restore, create an empty database, set DIRECT_URL to it, run npm run db:migrate, then npm run db:restore -- backups\FILE-NAME. It refuses a database that already holds records. People sign in again afterwards.
 
