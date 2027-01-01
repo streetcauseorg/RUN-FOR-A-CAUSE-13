@@ -1,6 +1,6 @@
 from pg_fixture import postgres
 from playwright.sync_api import sync_playwright
-import secrets,subprocess,time
+import secrets,subprocess,time,urllib.request
 url="http://127.0.0.1:3023"
 old,new=(secrets.token_hex(8) for _ in range(2))
 common="9000000007" # first-time password is the mobile number
@@ -12,7 +12,9 @@ with postgres() as base,sync_playwright() as pw:
  subprocess.run(["node","tests/support/query.mjs",f"UPDATE rfc13.members SET email='{mail}' WHERE id='V0007' RETURNING id"],env=env,check=True,capture_output=True)
  server=subprocess.Popen(["node","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3023"],env=env)
  try:
-  time.sleep(2)
+  for _ in range(40):
+   try:urllib.request.urlopen(url+"/demo");break
+   except OSError:time.sleep(.25)
   b=pw.chromium.launch()
   def client():
    p=b.new_context(viewport=dict(width=390,height=844)).new_page()
@@ -21,6 +23,7 @@ with postgres() as base,sync_playwright() as pw:
    p.goto(url)
    return p
   def login(p,phone,secret):
+   p.select_option("[name=level]","Admin" if phone=="9000000000" else "L1")
    p.fill("[name=login]",phone)
    p.fill("[name=password]",secret)
    p.get_by_role("button",name="Sign in").click()

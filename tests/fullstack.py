@@ -41,6 +41,7 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   p.set_viewport_size(dict(width=390,height=844))
   p.on("pageerror",lambda e:print("browser error",e))
   p.goto(url)
+  p.select_option('[name=level]',"L1")
   p.fill('[name=login]',"9000000005")
   p.fill('[name=password]',password)
   def click(text):p.get_by_text(text,exact=True).first.click()

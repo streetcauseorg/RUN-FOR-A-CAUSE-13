@@ -18,6 +18,7 @@ with postgres() as base,TemporaryDirectory() as folder,sync_playwright() as pw:
   p.goto("http://127.0.0.1:3018")
   def click(text):p.get_by_text(text,exact=True).first.click()
   def login(secret):
+   p.select_option('[name=level]','L2')
    p.fill('[name=login]',phone)
    p.fill('[name=password]',secret)
    click("Sign in")

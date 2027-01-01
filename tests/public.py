@@ -95,6 +95,11 @@ with postgres() as base,TemporaryDirectory() as tmp,sync_playwright() as pw:
   Client("198.51.100.1").post("login",login="9000000007",password=password) # a network they have used before
   admin.post("resetPassword",id=ids["L1"])
   Client("203.0.113.1").post("login",login="p7@example.test",password="9000000007")
+  # the level chosen at sign-in must match the account, and is named only after the right password
+  picky=Client()
+  assert picky.post("login",409,login="9000000001",password=password,level="Admin")=={"role":None,"level":"L8"} and not picky.cookie
+  assert picky.post("login",401,login="9000000001",password="wrong-password",level="Admin")=={"role":None}
+  picky.post("login",login="9000000001",password=password,level="L8")
   # registrations from one network
   def apply(n,ip,ok=200):return Client(ip).post("register",ok,name=f"Applicant {n}",phone=f"92000{n:05d}",email=f"a{n}@example.test",college="Test",parent=ids["L2"],password=password)
   apply(1,"192.0.2.1");sql("UPDATE rfc13.limits SET n=59 WHERE key LIKE 'register:%' RETURNING key")
@@ -129,9 +134,10 @@ with postgres() as base,TemporaryDirectory() as tmp,sync_playwright() as pw:
   # screens: addresses, Back, refresh, and pages that are not yours
   b=pw.chromium.launch();errors=[]
   def page(login,width=390):
+   level=sql(f"SELECT m.level FROM rfc13.members m JOIN rfc13.users u ON u.volunteer=m.id WHERE u.phone='{login}'")[0]["level"]
    p=b.new_context(viewport=dict(width=width,height=844)).new_page();p.set_default_timeout(6000)
    p.on("pageerror",lambda e:errors.append(str(e)));p.on("console",lambda m:errors.append(m.text) if "Content Security" in m.text else None)
-   p.goto(url+"/reports");p.fill("[name=login]",login);p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.wait_for_selector("nav");return p
+   p.goto(url+"/reports");p.select_option("[name=level]","L6");p.fill("[name=login]",login);p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.get_by_text(f"Your account is {level}.",exact=False).wait_for();p.select_option("[name=level]",level);p.get_by_role("button",name="Sign in").click();p.wait_for_selector("nav");return p
   def nav(p,label):
    if p.locator(".menu-button").is_visible():p.locator(".menu-button").click()
    p.locator("nav a").filter(has_text=label).first.click()

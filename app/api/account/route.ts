@@ -28,9 +28,10 @@ export async function POST(req:NextRequest){
   const login=body.login??body.phone
   const phone=change?(await account(db,token))?.phone:typeof login==="string"&&login.length<=200?await findPhone(db,login):null
   if(typeof phone!=="string"||!/^(\d{10}|[^\s@]+@[^\s@]+)$/.test(phone)||typeof body.password!=="string"||body.password.length>200||change&&(typeof body.next!=="string"||body.next.length<8||body.next.length>200||body.next===body.password||body.next===phone))return reply(null,400)
-  const result=await authenticate(db,phone,body.password,change?body.next:null,!change&&login.includes("@"),visitor(req))
+  const result=await authenticate(db,phone,body.password,change?body.next:null,!change&&login.includes("@"),visitor(req),change?"":String(body.level||""))
   if(result==="wait")return reply(null,429)
   if(!result)return reply(null,401)
+  if(result.level)return NextResponse.json({role:null,level:result.level},{status:409,headers:{"Cache-Control":"no-store"}})
   const res=reply(result.role)
   res.cookies.set("rfc_session",result.token,{...opts,maxAge:28800})
   return res

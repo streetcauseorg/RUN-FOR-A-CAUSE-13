@@ -40,6 +40,7 @@ Stage C is not accepted until the load test passes on real hosting and a real ba
 | The portal will run on Vercel | See "Running on Vercel" in section 6 |
 | Every pass has a QR. The final design will be shared, and a mock is used until then | The mock is in the local project folder (`app/pass.tsx`), not yet published |
 | Volunteers sign in with their email ID, and their first-time password is their mobile number | Used for imports, people added by Admin and password resets. They must choose a new password at first sign-in. This replaces the BRD's emailed temporary password |
+| The login page asks for the person's level | They choose L1 to L8 or Admin. The account decides what they can do, and a choice that does not match is refused with the right level named |
 | Volunteers who forget their password go to the Admin | See ADM-3. The login page no longer offers a reset email |
 | Vercel Pro will not be used | See VER-1 and VER-7 |
 | Camera scanning is removed for now and will be added back later | Removed from the local project folder, not yet published. See section 7 |

@@ -143,7 +143,7 @@ with postgres() as base,sync_playwright() as pw:
   b=pw.chromium.launch();errors=[]
   for width in (390,1440):
    p=b.new_context(viewport=dict(width=width,height=900)).new_page();p.set_default_timeout(6000);p.on("pageerror",lambda e:errors.append(str(e)))
-   p.goto(url);p.fill("[name=login]","9000000000");p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.wait_for_selector("nav")
+   p.goto(url);p.select_option("[name=level]","Admin");p.fill("[name=login]","9000000000");p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.wait_for_selector("nav")
    def nav(label):
     if width<896:p.locator(".menu-button").click()
     p.locator("nav a").filter(has_text=label).first.click()
