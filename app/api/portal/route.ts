@@ -2,7 +2,8 @@ import {NextRequest} from "next/server"
 import {forgot,reset} from "../../../lib/recovery.mjs"
 import {database,random,provision} from "../../../lib/accounts.mjs"
 import {one,run,log,identity,check,register,decide,snapshot,settings,transaction} from "../../../lib/portal.mjs"
-import {order,gate,settle} from "../../../lib/orders.mjs"
+import {order,gate,settle,recheck} from "../../../lib/orders.mjs"
+import {paymentMode} from "../../../lib/razorpay.mjs"
 import nodemailer from "nodemailer"
 
 async function view(d,m,b){
@@ -13,7 +14,7 @@ async function view(d,m,b){
   return {...row,event:config.event||"2027-02-28",venue:config.venue||"To be confirmed"}
  }
  if(b.code){
-  check(process.env.RFC_PAYMENTS==="sandbox")
+  check(paymentMode()==="sandbox")
   const r=await one(d,"SELECT id,units,type,status,token,expires FROM rfc13.orders WHERE remote=$1 AND provider='sandbox'",b.code)
   check(r,"Checkout unavailable.")
   if(r.status==="Pending"&&Date.now()>=r.expires)r.status="Expired"
@@ -49,7 +50,7 @@ async function perform(d,m,b,local){
  if(b.action==="detail"){
   const r=await one(d,"SELECT * FROM rfc13.orders WHERE id=$1",b.id)
   check(r&&(r.owner===m.id||m.level==="Admin"))
-  return r
+  return await recheck(d,r)
  }
  check(m.level==="Admin")
  if(b.action==="add")return register(d,m,b)

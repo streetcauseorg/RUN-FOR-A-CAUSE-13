@@ -4,6 +4,22 @@ Street Cause · Run for a Cause 13 · 2 January 2027 · Draft for review
 
 This document lists what the portal must fix or add before launch, how each fix should work, and how we will know it is done. It is based on the BRD (Draft v2, 29 December 2026) and on tests of the published code, `streetcause/main` at commit `02c6ed8`.
 
+## Progress
+
+Work is on the local branch `portal-fixes`. Nothing is published yet.
+
+| Stage A item | Status |
+|---|---|
+| PAY-1 to PAY-4 Late payments, refunds, review list, unrelated payments | Built |
+| PAY-5 Recover missed confirmations | Built. Checks when the seller opens or refreshes a sale. The check after expiry also needs a scheduler to call `/api/cron` (VER-1) |
+| PAY-6 Block test payments in production | Built |
+| PAY-8 One tap, one sale | Built |
+| SEC-1 Survive a dropped database connection | Built |
+
+Stage A still has to pass with real Razorpay test keys before it is accepted.
+
+**To confirm on Supabase:** when many people register at the same moment, a few requests fail with a database error and have to be repeated. It happened with the code before and after Stage A. It is probably a limit of the small test database, but a burst test on the real Supabase project must confirm that.
+
 ## Decisions made on 2 January 2027
 
 | Decision | Effect |
@@ -13,7 +29,7 @@ This document lists what the portal must fix or add before launch, how each fix 
 | The portal will run on Vercel | See "Running on Vercel" in section 6 |
 | Every pass has a QR. The final design will be shared, and a mock is used until then | The mock is in the local project folder (`app/pass.tsx`), not yet published |
 | Vercel Pro will not be used | See VER-1 and VER-7 |
-| Camera scanning is removed for now | Removed from the local project folder, not yet published. See section 7 |
+| Camera scanning is removed for now and will be added back later | Removed from the local project folder, not yet published. See section 7 |
 
 The test results below describe the published version before these changes.
 
@@ -125,75 +141,12 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 
 **Required:** the seller can cancel an unpaid sale, which also closes the QR or link at Razorpay.
 
-### Proposed design
+### How it was built
 
-This is a draft and has not been run.
-
-New migration. `lib/migrate.mjs` currently runs one fixed file, so it must first be changed to run each new file once.
-
-```sql
-BEGIN;
-ALTER TABLE rfc13.orders ADD COLUMN IF NOT EXISTS refunded bigint;
-CREATE TABLE rfc13.refunds(
- id text PRIMARY KEY, payment text NOT NULL,
- amount integer NOT NULL CHECK(amount>0), created bigint NOT NULL
-);
-CREATE INDEX refunds_payment ON rfc13.refunds(payment);
-CREATE TABLE rfc13.payment_issues(
- payment text PRIMARY KEY, order_id text NOT NULL REFERENCES rfc13.orders(id),
- amount integer NOT NULL, reason text NOT NULL, created bigint NOT NULL
-);
-ALTER TABLE rfc13.refunds ENABLE ROW LEVEL SECURITY;
-ALTER TABLE rfc13.payment_issues ENABLE ROW LEVEL SECURITY;
-COMMIT;
-```
-
-`lib/orders.mjs`:
-
-```js
-// One payment is handled at a time, so a refund and its payment cannot miss each other.
-const lock=(d,payment)=>run(d,"SELECT pg_advisory_xact_lock(hashtext($1))",payment)
-
-const applyRefund=(d,payment)=>run(d,`UPDATE rfc13.orders SET status='Refunded',refunded=$2
- WHERE payment=$1 AND status='Paid' AND units*10000<=
- (SELECT coalesce(sum(amount),0) FROM rfc13.refunds WHERE payment=$1)`,payment,Date.now())
-
-export async function settle(d,remote,provider,payment,amount,when){
- return await transaction(d,async()=>{
-  await lock(d,payment)
-  const row=await one(d,"SELECT * FROM rfc13.orders WHERE remote=$1 AND provider=$2 FOR UPDATE",remote,provider)
-  if(!row)return "not-ours"
-  if(row.payment===payment)return "duplicate"
-  const reason=row.payment?"Second payment":row.units*10000!==amount?"Wrong amount":null
-  if(reason){
-   await run(d,`INSERT INTO rfc13.payment_issues(payment,order_id,amount,reason,created)
-    VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,payment,row.id,amount,reason,Date.now())
-   return "needs-review"
-  }
-  const token=random()
-  await run(d,"UPDATE rfc13.orders SET status='Paid',paid=$1,payment=$2,token=$3 WHERE id=$4",when,payment,token,row.id)
-  await log(d,provider,"Payment confirmed",row.id)
-  if(await applyRefund(d,payment))return "refunded"
-  // queue the pass or receipt email here, as today
-  return "paid"
- })
-}
-
-export async function refund(d,r){
- return await transaction(d,async()=>{
-  await lock(d,r.payment_id)
-  await run(d,`INSERT INTO rfc13.refunds(id,payment,amount,created)
-   VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,r.id,r.payment_id,r.amount,Date.now())
-  return await applyRefund(d,r.payment_id)?"refunded":"stored"
- })
-}
-```
-
-`app/api/webhook/route.ts`: on `refund.processed`, pass `payload.refund.entity` to `refund()`. Return 403 for a bad signature, 200 for every handled or ignored event, and 500 for a database fault.
-
-In the Razorpay dashboard, switch on `qr_code.credited`, `payment_link.paid` and `refund.processed`.
-
-The older Express build on `origin/main` (`src/sales.js`, `src/razorpay.js`) already follows these rules and is a useful reference.
+- **Code:** `lib/orders.mjs` changes a sale's status, `lib/razorpay.mjs` talks to Razorpay, and `app/api/webhook/route.ts` receives confirmations.
+- **Database:** `supabase/migrations/20270102000100_payments.sql` adds the refunds and needs-review tables. `npm run db:migrate` now runs every migration in order and is safe to repeat.
+- **Tests:** `tests/payments.py` covers these rules with a stand-in for Razorpay.
+- **Razorpay dashboard:** switch on `qr_code.credited`, `payment_link.paid` and `refund.processed`.
 
 ## 4. Email and onboarding requirements
 
@@ -258,7 +211,7 @@ The Check-in page now has only a pass code box. The code inside the pass QR is 6
 
 | ID | Priority | Required |
 |---|---|---|
-| GATE-1 | High, by 15 February | The pass keeps its QR. Provide a way to read it, because the portal's camera is removed: handheld QR readers, which type into the code box, or staff phones' own camera apps, which would need the QR to hold a check-in link |
+| GATE-1 | High, by 15 February | Add camera scanning back before the event. Until then the code box works with handheld QR readers |
 | GATE-2 | Medium, by 15 February | As a backup for damaged QRs, let staff find a pass by booking number and confirm the buyer's name |
 | GATE-3 | High | Replace the mock when the approved pass design arrives. Keep the QR at least as large as in the mock, dark on a light background, and test that it reads on screen and on paper |
 
@@ -348,11 +301,10 @@ git checkout backup-local -- RFC13-Demo-Review.md RFC13-Development-Plan.md RFC1
 ### Decisions needed from the organiser
 
 1. Who will supply the final pass design, and when? (GATE-3)
-2. Will staff read QRs with handheld readers or their phones' own cameras? (GATE-1)
-3. Is a set-password link acceptable instead of an emailed temporary password? (EML-3)
-4. Is a separate admin login page still needed? (ADM-8)
-5. Is one L8 and one L6 still right?
-6. Still to be supplied: venue, level titles, page wording, five resource links, volunteer sheet, Razorpay approval of the website and email sender setup.
+2. Is a set-password link acceptable instead of an emailed temporary password? (EML-3)
+3. Is a separate admin login page still needed? (ADM-8)
+4. Is one L8 and one L6 still right?
+5. Still to be supplied: venue, level titles, page wording, five resource links, volunteer sheet, Razorpay approval of the website and email sender setup.
 
 ## 9. Every failed check
 

@@ -1,21 +1,29 @@
 import {database} from "../../../lib/accounts.mjs"
 import {settle,refund} from "../../../lib/orders.mjs"
+import {paymentMode} from "../../../lib/razorpay.mjs"
 import {createHmac,timingSafeEqual} from "node:crypto"
+// 200 means "stop sending this". 500 asks Razorpay to try again later.
 export async function POST(req:Request){
- const key=process.env.RAZORPAY_WEBHOOK_SECRET
- if(!key||process.env.RFC_PAYMENTS!=="razorpay-test")return new Response(null,{status:403})
+ const key=process.env.RAZORPAY_WEBHOOK_SECRET,mode=paymentMode()
+ if(!key||mode!=="razorpay-test")return new Response(null,{status:403})
  const raw=Buffer.from(await req.arrayBuffer())
  const actual=Buffer.from(req.headers.get("x-razorpay-signature")||"","hex")
  const expected=createHmac("sha256",key).update(raw).digest()
  if(actual.length!==expected.length||!timingSafeEqual(expected,actual))return new Response(null,{status:403})
- const d=await database()
+ let body
+ try{body=JSON.parse(raw.toString())}catch{return new Response(null,{status:400})}
+ const entity=(name:string)=>body?.payload?.[name]?.entity
+ const p=entity("payment"),r=entity("refund")
+ const source=body?.event==="qr_code.credited"?entity("qr_code"):body?.event==="payment_link.paid"?entity("payment_link"):null
+ const paid=source?.id&&p?.id&&p.status==="captured"&&p.currency==="INR"
+ const returned=body?.event==="refund.processed"&&r?.id&&r.payment_id&&r.currency==="INR"
+ if(!paid&&!returned)return Response.json({result:"ignored"})
+ let d
  try{
-  const {event,payload}=JSON.parse(raw.toString())
-  const p=payload.payment?.entity
-  if(event==="payment.refunded"&&p?.currency==="INR")await refund(d,p.id,p.amount_refunded)
-  if(["payment_link.paid","qr_code.credited"].includes(event)&&p?.status==="captured"&&p.currency==="INR"){
-   await settle(d,payload.payment_link?.entity?.id||payload.qr_code?.entity?.id,"razorpay-test",p.id,p.amount,p.created_at*1000)
-  }
-  return Response.json({ok:true})
- }catch{return new Response(null,{status:400})}finally{d.release()}
+  d=await database()
+  return Response.json({result:paid?await settle(d,source.id,mode,p.id,p.amount,p.created_at*1000):await refund(d,r)})
+ }catch(e){
+  console.error("Payment confirmation failed",body.event,e.code||e.message)
+  return new Response(null,{status:500})
+ }finally{d?.release()}
 }

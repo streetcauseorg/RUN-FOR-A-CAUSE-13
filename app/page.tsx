@@ -27,9 +27,10 @@ function Public({data,run,submit}){
  </section></main><div className="links">{Object.entries(info).map(([k,v])=><a key={k} href={"/"+k}>{v}</a>)}</div></>
 }
 function SaleForm({submit,open}){
+ const [request,renew]=useState(()=>crypto.randomUUID())
  const [type,set]=useState("Pass"),[value,change]=useState("1")
  const pass=type==="Pass",units=Number(value)/(pass?1:100)
- return <form className="stack order" onSubmit={submit("order",open)}><h2>Buyer details</h2><Contact/>
+ return <form className="stack order" onChange={()=>renew(crypto.randomUUID())} onSubmit={submit("order",open)}><input type="hidden" name="request" value={request}/><h2>Buyer details</h2><Contact/>
  <label>What are they buying?<select name="type" value={type} onChange={e=>{set(e.target.value);change(e.target.value==="Pass"?"1":"100")}}><option>Pass</option><option>Donation</option></select></label>
  <label>{pass?"Number of passes":"Donation amount (₹)"}<input name="value" type="number" required min={pass?1:100} step={pass?1:100} value={value} onChange={e=>change(e.target.value)}/></label>
  <label>Payment method<select name="method"><option value="QR">Show a QR · 20 minutes</option><option value="Link">Send a link · 48 hours</option></select></label>
@@ -97,7 +98,7 @@ export default function Portal(){
  const below=orders.filter(o=>team.has(o.owner))
  const total=totals(admin?orders:[...mine,...below])
  const pending=waiting.filter(p=>p.parent===me.id)
- const items=["Dashboard",...(admin?["Volunteers","Add volunteer","Import","Transactions","Settings","Email queue","Audit log"]:["New Sale","My Sales",...(me.level!=="L1"?["My Team"]:[]),...(me.level==="L2"?["Pending Approvals"]:[]),...(["L4","L6","L8"].includes(me.level)?["Leaderboard"]:[]),"My ID Card","Resources"]),"Reports",...(admin||me.scanner?["Check-in"]:[]),"Change Password","Logout"]
+ const items=["Dashboard",...(admin?["Volunteers","Add volunteer","Import","Transactions","Needs review","Settings","Email queue","Audit log"]:["New Sale","My Sales",...(me.level!=="L1"?["My Team"]:[]),...(me.level==="L2"?["Pending Approvals"]:[]),...(["L4","L6","L8"].includes(me.level)?["Leaderboard"]:[]),"My ID Card","Resources"]),"Reports",...(admin||me.scanner?["Check-in"]:[]),"Change Password","Logout"]
  async function open(key){
   const result=await api({action:"detail",id:key})
   go("Sale details");show(result)
@@ -151,6 +152,7 @@ export default function Portal(){
  {page==="Add volunteer"&&<form className="order stack" onSubmit={submit("add")}><Contact person/><label>Level<select name="level">{levels.map(l=><option key={l}>{l}</option>)}</select></label><label>Reports to<select name="parent"><option value="">None (L8)</option>{people.filter(p=>p.active&&p.level!=="L1").map(p=><option value={p.id} key={p.id}>{p.level} · {p.name}</option>)}</select></label><button className="primary">Create account</button></form>}
  {page==="Settings"&&<form className="order stack" onSubmit={submit("settings",()=>{})}><Field label="Event date" name="event" type="date" value={data.event}/><Field label="Venue" name="venue" value={data.venue}/>{Object.entries(info).filter(([k])=>k!=="pricing").map(([k,v])=><label key={k}>{v}<textarea name={k} defaultValue={data[k]}/></label>)}{keys.map(k=><Field key={k} name={k} type="url" label={k.replaceAll("_"," ")} value={data.config[k]} required={false}/>)}<button className="primary">Save settings</button></form>}
  {page==="Email queue"&&<ul className="cards">{data.mail.map(m=><li key={m.id}>{m.email} · {m.subject} · {m.state}{["Queued","Failed"].includes(m.state)&&<button onClick={()=>run({action:"send",id:m.id})}>Send email</button>}</li>)}</ul>}
+ {page==="Needs review"&&<><p>Money that reached Razorpay but was not credited to a sale. Resolve these in the Razorpay dashboard. Sales cannot be marked as paid by hand.</p>{data.issues.length?<ul className="cards">{data.issues.map(x=><li key={x.payment}><b>{money(x.amount/10000)} · {x.reason}</b><small>{x.name} · {x.order_id}</small><small>{x.payment} · {time(x.created)}</small></li>)}</ul>:<p>Nothing needs review.</p>}</>}
  {page==="Audit log"&&data.audit.map((x,i)=><p key={i}>{time(x.at)} · {x.actor} · {x.event} · {x.target}</p>)}
  {page==="Check-in"&&<><form className="order stack" onSubmit={submit("lookup",scan)}><label>Pass code<input required name="code" value={code} onChange={e=>{scan(null);token(e.target.value)}}/></label><button>Check pass</button></form>
  {gate&&<form className="order stack" onSubmit={submit("admit",scan)}><h2>{gate.name}</h2><p>{gate.used} admitted · {gate.units-gate.used} remaining</p><input type="hidden" name="code" value={code}/><input required aria-label="People entering" name="count" type="number" min="1" max={gate.units-gate.used} defaultValue="1"/><button className="primary" disabled={busy||gate.units===gate.used}>Admit</button></form>}</>}

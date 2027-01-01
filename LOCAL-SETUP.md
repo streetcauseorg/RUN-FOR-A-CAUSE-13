@@ -7,7 +7,7 @@ Open http://127.0.0.1:3014 for the database-backed application. The independent 
 Use Node 24. Install dependencies with npm ci. Select the Supabase project dedicated to RFC 13. Keep the rfc13 schema out of the exposed schemas in the Data API settings. All queries use a server-only PostgreSQL connection. The application retains its own password hashes and cookie sessions.
 
 1. In Supabase Connect, copy the transaction pooler URI (port 6543) for DATABASE_URL. Use the session pooler (port 5432) or direct connection for DIRECT_URL. Use the actual URI values, including a percent-encoded database password. Keep both in the ignored .env.local file, never in NEXT_PUBLIC variables.
-2. Run npm run db:migrate once against the intended project, or run supabase/migrations/20261230000100_portal.sql through the Supabase SQL editor. The script creates the private rfc13 schema, tables, indexes and volunteer number sequence. Use the schema owner for the application connection. RLS is enabled and there are no browser-facing policies.
+2. Run npm run db:migrate once against the intended project, or run each file in supabase/migrations, in name order, through the Supabase SQL editor. Run it again after every update; repeating it is safe. The script creates the private rfc13 schema, tables, indexes and volunteer number sequence. Use the schema owner for the application connection. RLS is enabled and there are no browser-facing policies.
 3. For Vercel set DATABASE_URL in the server environment and redeploy. The migration can be applied locally. DIRECT_URL is not needed at runtime. If your endpoint uses a private CA, supply its PEM in SUPABASE_DB_CA. Certificate verification stays enabled for remote connections.
 4. Bootstrap the administrator from your local shell with the database configured. Run .\create-account.ps1 -Phone YOUR_TEN_DIGIT_NUMBER -Volunteer ADMIN and enter a fresh password at the prompt. Alternatively use the local setup page below with a recovery email. Do not enable local setup or sandbox payments on Vercel.
 5. No SQLite accounts, sessions, sales or credentials are copied automatically. Keep any earlier local database private. Check the target project before creating accounts.
@@ -33,7 +33,11 @@ Run npm run build after code changes. For isolated local testing with a developm
 
 ## Integrations
 
-The local preview uses simulated checkout. Without RFC_PAYMENTS new orders are disabled. A separate razorpay-test mode accepts test keys only. Its configuration uses RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET. The callback endpoint is /api/webhook. Provider testing, reconciliation and production deployment remain open. Never configure live credentials here.
+The local preview uses simulated checkout. Without RFC_PAYMENTS new orders are disabled. A separate razorpay-test mode accepts test keys only. Its configuration uses RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET. The callback endpoint is /api/webhook, with the qr_code.credited, payment_link.paid and refund.processed events. Simulated checkout works only when RFC_BASE_URL is a 127.0.0.1 or localhost address, and never on Vercel.
+
+To catch missed confirmations, have a scheduler send a POST request to /api/cron every minute with the header Authorization: Bearer followed by CRON_SECRET, a random value of at least 16 characters.
+
+Provider testing, reconciliation and production deployment remain open. Never configure live credentials here.
 
 SMTP_HOST, SMTP_USER, SMTP_PASS and RFC_BASE_URL configure the manual email queue. Delivery uses TLS on port 465. No mail is sent automatically. Configure the correct public test URL before creating any mail. Only the administrator can trigger delivery. SMTP was not connected during development.
 
@@ -41,6 +45,6 @@ The five resource settings can also be supplied through RFC_L1_KIT, RFC_L2_KIT, 
 
 ## Verification
 
-Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py and python tests/accounts.py with ports 3021 and 3018 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
+Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py and python tests/payments.py with ports 3021, 3018 and 3022 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
 
 The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, queue automation, backups, data retention, large-scale load testing, event rehearsal, admin transfers, scanner reporting and leaderboard image generation.
