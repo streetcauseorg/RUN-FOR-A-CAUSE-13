@@ -15,10 +15,12 @@ Work is on the local branch `portal-fixes`. Nothing is published yet.
 | PAY-6 Block test payments in production | Built |
 | PAY-8 One tap, one sale | Built |
 | SEC-1 Survive a dropped database connection | Built |
-| ADM-3 Admin password reset (Stage B) | Built |
-| ONB-1 New password at first login (Stage B) | Built for people added by Admin |
+| EML-1 to EML-5, VER-1 Automatic email, search, resend, recovery (Stage B) | Built. Needs real email settings and a scheduler |
+| ADM-1 to ADM-4, ADM-9 Edit, move, hand over, reset, replace, recover Admin (Stage B) | Built |
+| ONB-3, ONB-4 Stuck requests and unused accounts (Stage B) | Built |
+| ONB-1, EML-3 First sign-in for imported and added volunteers (Stage B) | Built |
 
-Stage A still has to pass with real Razorpay test keys before it is accepted.
+Stage A still has to pass with real Razorpay test keys before it is accepted. Stage B still has to send real emails through the chosen mail provider, and a 2,000-row import must be emailed in full.
 
 **To confirm on Supabase:** when many people register at the same moment, a few requests fail with a database error and have to be repeated. It happened with the code before and after Stage A. It is probably a limit of the small test database, but a burst test on the real Supabase project must confirm that.
 
@@ -30,7 +32,8 @@ Stage A still has to pass with real Razorpay test keys before it is accepted.
 | Volunteer numbers start at V0001 | Changed in the local project folder, not yet published. ONB-2 is done there |
 | The portal will run on Vercel | See "Running on Vercel" in section 6 |
 | Every pass has a QR. The final design will be shared, and a mock is used until then | The mock is in the local project folder (`app/pass.tsx`), not yet published |
-| Volunteers who forget their password go to the Admin, who resets them to a common first-time password | See ADM-3. The login page no longer offers a reset email |
+| Volunteers sign in with their email ID, and their first-time password is their mobile number | Used for imports, people added by Admin and password resets. They must choose a new password at first sign-in. This replaces the BRD's emailed temporary password |
+| Volunteers who forget their password go to the Admin | See ADM-3. The login page no longer offers a reset email |
 | Vercel Pro will not be used | See VER-1 and VER-7 |
 | Camera scanning is removed for now and will be added back later | Removed from the local project folder, not yet published. See section 7 |
 
@@ -155,26 +158,31 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 
 | ID | Priority | Now | Required |
 |---|---|---|---|
-| EML-1 | Critical | Each email needs an admin click | A background job sends queued emails in batches, retries failures and records the time sent. Pass and receipt emails go first |
-| EML-2 | Critical | Admin sees only the newest 100 emails, so older ones cannot be sent | Pages, search and a status filter |
-| EML-3 | Critical | Imported people get a reset link that expires in 30 minutes | New accounts get a set-password link valid for 7 days. Forgot Password links stay at 30 minutes |
-| EML-4 | High | A volunteer cannot resend a pass or receipt | A Resend button on paid sales, limited to once a minute |
-| EML-5 | Medium | An email interrupted while sending stays stuck | Retry it automatically after 10 minutes |
-| ONB-1 | Built for people added by Admin | Their password was set by Admin and could be kept | They must set their own password at first login, before anything else |
+| EML-1 | Built | Each email needed an admin click | Emails go out by themselves right after a sale, approval or import, passes and receipts first. The scheduler sends the rest and retries failures up to five times |
+| EML-2 | Built | Admin saw only the newest 100 emails | The Email queue has pages, search, a status filter and Retry all failed |
+| EML-3 | Built | Imported people got a reset link that expired in 30 minutes | They sign in with their email ID and mobile number, then choose a password. No login email is needed |
+| EML-4 | Built | A volunteer could not resend a pass or receipt | A Resend button on paid sales, limited to once a minute |
+| EML-5 | Built | An email interrupted while sending stayed stuck | It is sent again after 10 minutes. In rare cases a buyer may get the same email twice |
+| ONB-1 | Built | People added by Admin could keep the password Admin chose | They must set their own password at first login, before anything else. It cannot be their mobile number |
 | ONB-2 | Done locally | The published version starts at V0067 | Start at V0001. Run `npm run db:migrate` again on any existing database. It restarts at 1 only if no number has been issued |
-| ONB-3 | High | If an L2 is deactivated, their pending requests are stuck | Admin can approve, reject or reassign any request |
+| ONB-3 | Built | Requests were stuck when their L2 was deactivated | Admin can approve, reject or reassign any request |
 
-EML-3 and ONB-1 replace the BRD's emailed temporary password with a safer set-password link. The organiser should confirm this change.
+**Known risk of EML-3, ONB-1 and ADM-3:** until a volunteer signs in for the first time, anyone who knows both their email ID and mobile number can take over the account. A phone number alone is not enough. To limit this, import people shortly before they need access, and deactivate accounts that stay unused.
+
+| ID | Priority | Required |
+|---|---|---|
+| ONB-4 | Built | Volunteers can be filtered by "Not signed in yet" |
 
 ## 5. Admin requirements
 
 | ID | Priority | Required |
 |---|---|---|
-| ADM-1 | Critical | Edit a volunteer's name, phone, email and college |
-| ADM-2 | Critical | Move a volunteer to another senior. Their sales and number stay with them, and loops are refused |
-| ADM-3 | Built | Admin finds the volunteer by ID and clicks Reset password. This sets the common first-time password from Settings, signs the volunteer out everywhere and clears any sign-in block. At the next sign-in they must choose a new password before they can do anything else. Known risk: until they do, anyone who knows their phone number and the common password can take the account. Change the common password regularly |
-| ADM-9 | High | Provide a way to recover the Admin's own password. Reset emails need an admin to send them, so a locked-out Admin has no way in |
-| ADM-4 | High | Replace the L8 or L6. Today a deactivated L8 or L6 still blocks a new one |
+| ADM-1 | Built | Edit a volunteer's name, phone, email and college. Changing the phone signs them out |
+| ADM-2 | Built | Move a volunteer to another senior at the right level, or hand over a whole team. Sales and numbers stay with each person |
+| ADM-3 | Built | Admin finds the volunteer by ID and clicks Reset password. Their password becomes their mobile number, they are signed out everywhere, and any sign-in block is cleared. At the next sign-in they must choose a new password before they can do anything else |
+| ADM-9 | Built | A locked-out Admin sets a new password by running `create-account.ps1` again with their own phone number and ADMIN, from a computer with database access |
+| ADM-4 | Built | Replace the L8 or L6: deactivate the old one, add the new one, then hand over the old one's team |
+| ADM-10 | Decision | Should Admin be able to change a volunteer's level, such as promoting an L1 to L2? This is not built |
 | ADM-5 | High | Filter transactions by status, type and date |
 | ADM-6 | Medium | Set level titles and show them on ID cards, dashboards and reports |
 | ADM-7 | Medium | Replace the three logos |
@@ -197,7 +205,7 @@ EML-3 and ONB-1 replace the BRD's emailed temporary password with a safer set-pa
 
 | ID | Priority | Required |
 |---|---|---|
-| VER-1 | Critical | Run a job every minute to send queued emails and check expired sales. Vercel's free Hobby plan allows scheduled jobs only once a day, and Pro will not be used. Proposed: Supabase's built-in scheduler calls a protected address on the portal. Supabase documents one-minute schedules, but confirm they are available on the plan in use |
+| VER-1 | Built, not connected | Call `/api/cron` every minute to send queued emails and check expired sales. Vercel's free plan allows scheduled jobs only once a day, so the setup guide shows how to use Supabase's scheduler. Confirm it is available on the plan in use |
 | VER-2 | Critical | Keep every reply under 4.5 MB, Vercel's standard limit. The L8 dashboard reached 4.9 MB with 20,000 sales, so it may stop loading. PERF-1 and PERF-2 fix this |
 | VER-3 | High | Limit import files to 4 MB. The portal accepts up to 5 MB today, but Vercel's standard limit for uploads is 4.5 MB |
 | VER-4 | High | Keep sign-in and registration limits in the database, because Vercel runs several copies of the site |
@@ -305,10 +313,9 @@ git checkout backup-local -- RFC13-Demo-Review.md RFC13-Development-Plan.md RFC1
 ### Decisions needed from the organiser
 
 1. Who will supply the final pass design, and when? (GATE-3)
-2. Is a set-password link acceptable instead of an emailed temporary password? (EML-3)
-3. Is a separate admin login page still needed? (ADM-8)
-4. Is one L8 and one L6 still right?
-5. Still to be supplied: venue, level titles, page wording, five resource links, volunteer sheet, Razorpay approval of the website and email sender setup.
+2. Is a separate admin login page still needed? (ADM-8)
+3. Is one L8 and one L6 still right?
+4. Still to be supplied: venue, level titles, page wording, five resource links, volunteer sheet, Razorpay approval of the website and email sender setup.
 
 ## 9. Every failed check
 

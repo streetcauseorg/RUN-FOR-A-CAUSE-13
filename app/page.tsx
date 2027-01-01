@@ -3,6 +3,7 @@ import {useEffect,useState} from "react"
 import {SheetImport} from "./import"
 import {AccountForm,request} from "./account"
 import {Resources} from "./extras"
+import {Volunteers,Approvals,MailQueue} from "./admin"
 import {api,Brand,Contact,Field,money,time,QR} from "./ui"
 import {totals,rankings,descendants} from "./sales.mjs"
 
@@ -14,7 +15,7 @@ function Public({data,run,submit}){
  useEffect(()=>{const key=location.pathname.slice(1);if(Object.hasOwn(info,key))set(key);else if(new URLSearchParams(location.search).get("reset"))set("reset")},[])
  return <><main className="wide entry"><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal ? Test environment</p><a href="/demo">Explore the sample portal →</a></div>
  <section className="panel">
- {screen==="login"?<><h2>Volunteer login</h2><AccountForm done={()=>run()}/><div className="actions"><button onClick={()=>set("register")}>Register as a new L1</button><button onClick={()=>set("forgot")}>Forgot password</button>{data.setup&&<button className="primary" onClick={()=>set("setup")}>Set up administrator</button>}</div></>:screen==="forgot"?<><h2>Forgot password</h2><p>Contact the Admin and give your volunteer number, such as V0007. They will reset your password.</p><p>Then sign in with the first-time password they give you. You will be asked to choose a new one.</p></>:["setup","reset"].includes(screen)?<>
+ {screen==="login"?<><h2>Volunteer login</h2><AccountForm done={()=>run()}/><div className="actions"><button onClick={()=>set("register")}>Register as a new L1</button><button onClick={()=>set("forgot")}>Forgot password</button>{data.setup&&<button className="primary" onClick={()=>set("setup")}>Set up administrator</button>}</div></>:screen==="forgot"?<><h2>Forgot password</h2><p>Contact the Admin and give your volunteer number, such as V0007. They will reset your password.</p><p>Then sign in with your email ID and the first-time password they tell you. You will be asked to choose a new one.</p></>:["setup","reset"].includes(screen)?<>
  <h2>{screen==="setup"?"Create local administrator":"Reset password"}</h2>
  <form className="stack" onSubmit={submit(screen,()=>{history.replaceState(null,"","/");set("login")})}>
  {screen!=="reset"?<Field label="Phone number" type="tel" name="phone"/>:<input name="token" type="hidden" value={new URLSearchParams(location.search).get("reset")||""}/>}
@@ -98,8 +99,8 @@ export default function Portal(){
  const mine=orders.filter(o=>o.owner===user.id)
  const below=orders.filter(o=>team.has(o.owner))
  const total=totals(admin?orders:[...mine,...below])
- const pending=waiting.filter(p=>p.parent===me.id)
- const items=["Dashboard",...(admin?["Volunteers","Add volunteer","Import","Transactions","Needs review","Settings","Email queue","Audit log"]:["New Sale","My Sales",...(me.level!=="L1"?["My Team"]:[]),...(me.level==="L2"?["Pending Approvals"]:[]),...(["L4","L6","L8"].includes(me.level)?["Leaderboard"]:[]),"My ID Card","Resources"]),"Reports",...(admin||me.scanner?["Check-in"]:[]),"Change Password","Logout"]
+ const pending=waiting.filter(p=>admin||p.parent===me.id)
+ const items=["Dashboard",...(admin?["Volunteers","Pending Approvals","Add volunteer","Import","Transactions","Needs review","Settings","Email queue","Audit log"]:["New Sale","My Sales",...(me.level!=="L1"?["My Team"]:[]),...(me.level==="L2"?["Pending Approvals"]:[]),...(["L4","L6","L8"].includes(me.level)?["Leaderboard"]:[]),"My ID Card","Resources"]),"Reports",...(admin||me.scanner?["Check-in"]:[]),"Change Password","Logout"]
  async function open(key){
   const result=await api({action:"detail",id:key})
   go("Sale details");show(result)
@@ -142,17 +143,19 @@ export default function Portal(){
  </>}
  {current?.status==="Paid"&&!detail.token&&<button onClick={()=>run({action:"detail",id:detail.id},show)}>Load document</button>}
  {current?.status==="Paid"&&detail.token&&<a className="button primary" href={"/checkout?ticket="+detail.token} target="_blank" rel="noopener">View {detail.type==="Pass"?"pass":"receipt"}</a>}
+ {current?.status==="Paid"&&<p><button disabled={busy} onClick={()=>run({action:"resend",id:detail.id})}>Resend {detail.type==="Pass"?"pass":"receipt"} to buyer</button></p>}
  <p><button onClick={()=>run({action:"detail",id:detail.id},show)}>Refresh status</button></p></section>}
- {page==="Pending Approvals"&&<>{!pending.length&&<p>No pending requests.</p>}{pending.map(p=><section key={p.number}><h2>{p.name}</h2><p>{p.college}</p>{["Approve","Reject"].map(decision=><button key={decision} disabled={busy} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</section>)}</>}
+ {page==="Pending Approvals"&&admin&&<Approvals {...{waiting,people,run,busy}}/>}
+ {page==="Pending Approvals"&&!admin&&<>{!pending.length&&<p>No pending requests.</p>}{pending.map(p=><section key={p.number}><h2>{p.name}</h2><p>{p.college}</p>{["Approve","Reject"].map(decision=><button key={decision} disabled={busy} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</section>)}</>}
  {page==="My ID Card"&&<><section className="bib"><span>RFC 13 · Volunteer</span><strong>{me.id}</strong><span>{me.name} · {me.level}</span><span>{me.phone} · {me.college}</span>{data.manager&&<span>Reports to {data.manager}</span>}</section><button className="primary" onClick={()=>print()}>Print or save ID as PDF</button></>}
  {page==="Resources"&&<Resources signed l1={me.level==="L1"}/>}
  {page==="Reports"&&<Export {...{orders,people,global}}/>}
  {page==="Change Password"&&<AccountForm change/>}
- {page==="Volunteers"&&<>{filter}<ul className="cards">{people.filter(matches).map(p=><li key={p.id}><b>{p.name} · {p.level} · {p.id}</b><small>{p.college} · {p.parent}</small><div className="row"><button onClick={()=>{if(confirm((p.active?"Deactivate ":"Activate ")+p.name+"?"))run({action:"toggle",id:p.id})}}>{p.active?"Deactivate":"Activate"}</button><button onClick={()=>run({action:"scanner",id:p.id})}>{p.scanner?"Remove scanner":"Assign scanner"}</button><button disabled={busy} onClick={()=>{if(confirm("Reset the password for "+p.name+" ("+p.id+")? They will be signed out."))run({action:"resetPassword",id:p.id})}}>Reset password</button></div></li>)}</ul></>}
+ {page==="Volunteers"&&<Volunteers {...{people,run,busy}}/>}
  {page==="Import"&&<SheetImport reload={load}/>}
- {page==="Add volunteer"&&<form className="order stack" onSubmit={submit("add")}><Contact person/><label>Level<select name="level">{levels.map(l=><option key={l}>{l}</option>)}</select></label><label>Reports to<select name="parent"><option value="">None (L8)</option>{people.filter(p=>p.active&&p.level!=="L1").map(p=><option value={p.id} key={p.id}>{p.level} · {p.name}</option>)}</select></label><button className="primary">Create account</button></form>}
- {page==="Settings"&&<form className="order stack" onSubmit={submit("settings",()=>{})}><Field label="Event date" name="event" type="date" value={data.event}/><Field label="Venue" name="venue" value={data.venue}/><Field label="First-time password (used when you reset a volunteer)" name="first_password" value={data.config.first_password} required={false}/>{Object.entries(info).filter(([k])=>k!=="pricing").map(([k,v])=><label key={k}>{v}<textarea name={k} defaultValue={data[k]}/></label>)}{keys.map(k=><Field key={k} name={k} type="url" label={k.replaceAll("_"," ")} value={data.config[k]} required={false}/>)}<button className="primary">Save settings</button></form>}
- {page==="Email queue"&&<ul className="cards">{data.mail.map(m=><li key={m.id}>{m.email} · {m.subject} · {m.state}{["Queued","Failed"].includes(m.state)&&<button onClick={()=>run({action:"send",id:m.id})}>Send email</button>}</li>)}</ul>}
+ {page==="Add volunteer"&&<form className="order stack" onSubmit={submit("add")}><p>They sign in with their email ID. Their first-time password is their mobile number, and they must change it.</p><Contact person password={false}/><label>Level<select name="level">{levels.map(l=><option key={l}>{l}</option>)}</select></label><label>Reports to<select name="parent"><option value="">None (L8)</option>{people.filter(p=>p.active&&p.level!=="L1").map(p=><option value={p.id} key={p.id}>{p.level} · {p.name}</option>)}</select></label><button className="primary">Create account</button></form>}
+ {page==="Settings"&&<form className="order stack" onSubmit={submit("settings",()=>{})}><Field label="Event date" name="event" type="date" value={data.event}/><Field label="Venue" name="venue" value={data.venue}/>{Object.entries(info).filter(([k])=>k!=="pricing").map(([k,v])=><label key={k}>{v}<textarea name={k} defaultValue={data[k]}/></label>)}{keys.map(k=><Field key={k} name={k} type="url" label={k.replaceAll("_"," ")} value={data.config[k]} required={false}/>)}<button className="primary">Save settings</button></form>}
+ {page==="Email queue"&&<MailQueue {...{run,busy}}/>}
  {page==="Needs review"&&<><p>Money that reached Razorpay but was not credited to a sale. Resolve these in the Razorpay dashboard. Sales cannot be marked as paid by hand.</p>{data.issues.length?<ul className="cards">{data.issues.map(x=><li key={x.payment}><b>{money(x.amount/10000)} · {x.reason}</b><small>{x.name} · {x.order_id}</small><small>{x.payment} · {time(x.created)}</small></li>)}</ul>:<p>Nothing needs review.</p>}</>}
  {page==="Audit log"&&data.audit.map((x,i)=><p key={i}>{time(x.at)} · {x.actor} · {x.event} · {x.target}</p>)}
  {page==="Check-in"&&<><form className="order stack" onSubmit={submit("lookup",scan)}><label>Pass code<input required name="code" value={code} onChange={e=>{scan(null);token(e.target.value)}}/></label><button>Check pass</button></form>

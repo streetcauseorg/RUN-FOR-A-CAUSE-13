@@ -1,6 +1,8 @@
 import {database} from "../../../lib/accounts.mjs"
 import {settle,refund} from "../../../lib/orders.mjs"
 import {paymentMode} from "../../../lib/razorpay.mjs"
+import {sendSoon} from "../../../lib/mail.mjs"
+import {after} from "next/server"
 import {createHmac,timingSafeEqual} from "node:crypto"
 // 200 means "stop sending this". 500 asks Razorpay to try again later.
 export async function POST(req:Request){
@@ -21,7 +23,9 @@ export async function POST(req:Request){
  let d
  try{
   d=await database()
-  return Response.json({result:paid?await settle(d,source.id,mode,p.id,p.amount,p.created_at*1000):await refund(d,r)})
+  const result=paid?await settle(d,source.id,mode,p.id,p.amount,p.created_at*1000):await refund(d,r)
+  if(result==="paid")after(()=>sendSoon())
+  return Response.json({result})
  }catch(e){
   console.error("Payment confirmation failed",body.event,e.code||e.message)
   return new Response(null,{status:500})

@@ -91,9 +91,9 @@ with postgres() as base,TemporaryDirectory() as tmp:
   for o in (swept,gone,broken):expire(o,120)
   auth=dict(Authorization="Bearer "+"c"*20)
   assert send("/api/cron")[0]==403 and send("/api/cron",Authorization="Bearer wrong")[0]==403
-  assert send("/api/cron",**auth)[1]==dict(checked=2,failed=1)
+  assert send("/api/cron",**auth)[1]==dict(checked=2,failed=1,mail=dict(sent=0,failed=0,skipped=0))
   assert row(swept)["status"]=="Refunded" and row(gone)["swept"] and not row(broken)["swept"]
-  assert send("/api/cron",**auth)[1]==dict(checked=0,failed=1)
+  assert send("/api/cron",**auth)[1]==dict(checked=0,failed=1,mail=dict(sent=0,failed=0,skipped=0))
   # one sale per form, and retry after a provider failure
   key=str(uuid.uuid4())
   with ThreadPoolExecutor(3) as ex:ids={r[1] for r in ex.map(lambda _:order(request=key),range(3))}

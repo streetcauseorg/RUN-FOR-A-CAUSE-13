@@ -25,8 +25,8 @@ Run npm run build after code changes. For isolated local testing with a developm
 
 1. Choose Set up administrator on the login page. This option is available only for the local setup host while no ADMIN user exists. Use a ten-digit phone and a unique test password. Sign in.
 2. Set the event details, approved public copy, terms and official HTTPS resource links in Settings.
-3. Add L8, L6, L4 and L2 in that order using Add volunteer. Assign each person to their immediate senior. L1 registration becomes available after an active L2 exists. Accounts created individually start with the password entered by the administrator, and the volunteer must replace it at first sign-in. To reset a volunteer, set the first-time password in Settings, then search for their number in Volunteers and choose Reset password.
-4. Alternatively use Import to preview a CSV or XLSX with Name, Phone, Email, College, Level and Reports to. Use an existing volunteer ID or a phone number for Reports to. A new parent in the same sheet must be referenced by phone. Imports are limited to 2,500 rows and 5 MB. Imported accounts need reset email delivery before first sign-in. Review the queue promptly because reset links expire in 30 minutes.
+3. Add L8, L6, L4 and L2 in that order using Add volunteer. Assign each person to their immediate senior. L1 registration becomes available after an active L2 exists. Volunteers sign in with their email ID. Their first-time password is their mobile number, and they must replace it at first sign-in. To reset a volunteer, search for their number in Volunteers and choose Reset password.
+4. Alternatively use Import to preview a CSV or XLSX with Name, Phone, Email, College, Level and Reports to. Use an existing volunteer ID or a phone number for Reports to. A new parent in the same sheet must be referenced by phone. Imports are limited to 2,500 rows and 5 MB. Imported volunteers also sign in first with their email ID and mobile number.
 5. Register an L1, approve the request as the assigned L2, then sign in as the L1 and accept the terms.
 6. Create a sale. Open the checkout link on this computer and complete the test payment. Refresh status to see the ticket or receipt. Only a pass can be admitted. Use Check-in as an admin or assigned scanner. Loopback links are local to this computer.
 7. Compare team results and download reports from Reports. Reports use IST. Unrecorded historical timestamps are blank.
@@ -39,12 +39,23 @@ To catch missed confirmations, have a scheduler send a POST request to /api/cron
 
 Provider testing, reconciliation and production deployment remain open. Never configure live credentials here.
 
-SMTP_HOST, SMTP_USER, SMTP_PASS and RFC_BASE_URL configure the manual email queue. Delivery uses TLS on port 465. No mail is sent automatically. Configure the correct public test URL before creating any mail. Only the administrator can trigger delivery. SMTP was not connected during development.
+SMTP_HOST, SMTP_USER, SMTP_PASS and RFC_BASE_URL switch on email. Delivery uses TLS on port 465. Once they are set, emails are sent automatically, so use a test mailbox and made-up people until launch. RFC_BASE_URL must be the public address, because it is used in the links. Real delivery has not been tested.
+
+The scheduler at /api/cron also sends waiting emails and retries failures. On Supabase, enable the pg_cron and pg_net extensions, then run this in the SQL editor with your own address and secret.
+
+    select cron.schedule('rfc13-every-minute','* * * * *',$$
+     select net.http_post(
+      url:='https://YOUR-SITE/api/cron',
+      headers:='{"Authorization":"Bearer YOUR-CRON-SECRET"}'::jsonb,
+      timeout_milliseconds:=60000)
+    $$);
+
+If the Admin is locked out, run .\create-account.ps1 again with the Admin's phone number and ADMIN to set a new password.
 
 The five resource settings can also be supplied through RFC_L1_KIT, RFC_L2_KIT, RFC_DONOR_KIT, RFC_SC_MAIN_DECK and RFC_OPEN_LIBRARIES. Local guides are provided until official material is supplied.
 
 ## Verification
 
-Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py and python tests/reset.py with ports 3021, 3018, 3022 and 3023 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
+Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py, python tests/reset.py and python tests/operations.py with ports 3021, 3018, 3022, 3023 and 3024 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
 
-The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, queue automation, backups, data retention, large-scale load testing, event rehearsal, admin transfers, scanner reporting and leaderboard image generation.
+The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, backups, data retention, large-scale load testing, event rehearsal, scanner reporting and leaderboard image generation.

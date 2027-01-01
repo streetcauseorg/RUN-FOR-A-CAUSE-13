@@ -18,7 +18,7 @@ with postgres() as base,TemporaryDirectory() as folder,sync_playwright() as pw:
   p.goto("http://127.0.0.1:3018")
   def click(text):p.get_by_text(text,exact=True).first.click()
   def login(secret):
-   p.fill('[name=phone]',phone)
+   p.fill('[name=login]',phone)
    p.fill('[name=password]',secret)
    click("Sign in")
    p.wait_for_selector("nav")
@@ -34,11 +34,11 @@ with postgres() as base,TemporaryDirectory() as folder,sync_playwright() as pw:
   p.wait_for_selector("nav")
   assert not p.locator(".demo select").count()
   click("Logout")
-  p.wait_for_selector("[name=phone]")
+  p.wait_for_selector("[name=login]")
   assert not p.request.get("http://127.0.0.1:3018/api/account").json()["role"]
   login(password+"2")
   click("Logout")
-  p.wait_for_selector("[name=phone]")
+  p.wait_for_selector("[name=login]")
   p.goto("http://127.0.0.1:3018/demo")
   p.select_option(".demo select","V0001")
   click("Reports")

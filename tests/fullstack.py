@@ -41,7 +41,7 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   p.set_viewport_size(dict(width=390,height=844))
   p.on("pageerror",lambda e:print("browser error",e))
   p.goto(url)
-  p.fill('[name=phone]',"9000000005")
+  p.fill('[name=login]',"9000000005")
   p.fill('[name=password]',password)
   def click(text):p.get_by_text(text,exact=True).first.click()
   click("Sign in")
@@ -108,6 +108,14 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   for commit in ["no","yes"]:
    r=admin.request.post(url+"/api/import",headers={"Origin":url},multipart={"sheet":{"name":"people.csv","mimeType":"text/csv","buffer":csv},"commit":commit})
    assert r.ok and r.json()[1]["error"] and bool(r.json()[0].get("id"))==(commit=="yes"),r.text()
+  member=client()
+  post(member,"login",False,phone="9000000022",password="9000000022")
+  post(member,"login",login="One@example.test",password="9000000022")
+  post(member,"terms",False)
+  post(member,"change",False,password="9000000022",next="9000000022")
+  post(member,"change",password="9000000022",next=password)
+  post(member,"terms")
+  post(member,"login",phone="9000000022",password=password)
   print("Registration, approval, login, checkout, check-in, reporting and deactivation passed")
   b.close()
  finally:

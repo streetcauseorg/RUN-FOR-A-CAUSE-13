@@ -12,7 +12,7 @@ export function SheetImport({reload}){
    if(!r.ok)throw Error(data.error)
    show(data)
    const n=data.filter(row=>!row.error).length
-   tell(n+(commit?" accounts created. Review the email queue.":" valid rows. Review before importing."))
+   tell(n+(commit?" accounts created. Ask people to sign in with their email ID. Their first-time password is their mobile number.":" valid rows. Review before importing."))
    if(commit){set(null);await reload()}
   }catch(e){tell(e.message)}finally{wait(false)}
  }

@@ -1,4 +1,5 @@
-import {NextRequest} from "next/server"
+import {NextRequest,after} from "next/server"
+import {sendSoon} from "../../../lib/mail.mjs"
 import {database} from "../../../lib/accounts.mjs"
 import {identity,check} from "../../../lib/portal.mjs"
 import {importRows} from "../../../lib/import.mjs"
@@ -9,6 +10,7 @@ export async function POST(req:NextRequest){
   check(m?.level==="Admin"&&new URL(req.headers.get("origin")).host===req.headers.get("host"))
   const form=await req.formData()
   const result=await importRows(db,m,form.get("sheet"),form.get("commit")==="yes")
+  if(form.get("commit")==="yes")after(()=>sendSoon(20))
   return Response.json(result)
  }catch(e){return Response.json({error:e.message?.startsWith("Required headers")?e.message:"Import failed. Check the file, size and access."},{status:400})}
  finally{db.release()}
