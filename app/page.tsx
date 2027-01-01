@@ -1,7 +1,6 @@
 "use client"
 import {useEffect,useState} from "react"
 import {SheetImport} from "./import"
-import {Camera} from "./camera"
 import {AccountForm,request} from "./account"
 import {Resources} from "./extras"
 import {api,Brand,Contact,Field,money,time,QR} from "./ui"
@@ -153,7 +152,7 @@ export default function Portal(){
  {page==="Settings"&&<form className="order stack" onSubmit={submit("settings",()=>{})}><Field label="Event date" name="event" type="date" value={data.event}/><Field label="Venue" name="venue" value={data.venue}/>{Object.entries(info).filter(([k])=>k!=="pricing").map(([k,v])=><label key={k}>{v}<textarea name={k} defaultValue={data[k]}/></label>)}{keys.map(k=><Field key={k} name={k} type="url" label={k.replaceAll("_"," ")} value={data.config[k]} required={false}/>)}<button className="primary">Save settings</button></form>}
  {page==="Email queue"&&<ul className="cards">{data.mail.map(m=><li key={m.id}>{m.email} · {m.subject} · {m.state}{["Queued","Failed"].includes(m.state)&&<button onClick={()=>run({action:"send",id:m.id})}>Send email</button>}</li>)}</ul>}
  {page==="Audit log"&&data.audit.map((x,i)=><p key={i}>{time(x.at)} · {x.actor} · {x.event} · {x.target}</p>)}
- {page==="Check-in"&&<><Camera onCode={value=>{token(value);scan(null);run({action:"lookup",code:value},scan)}}/><form className="order stack" onSubmit={submit("lookup",scan)}><label>Pass code from QR reader<input required name="code" value={code} onChange={e=>{scan(null);token(e.target.value)}}/></label><button>Check pass</button></form>
+ {page==="Check-in"&&<><form className="order stack" onSubmit={submit("lookup",scan)}><label>Pass code<input required name="code" value={code} onChange={e=>{scan(null);token(e.target.value)}}/></label><button>Check pass</button></form>
  {gate&&<form className="order stack" onSubmit={submit("admit",scan)}><h2>{gate.name}</h2><p>{gate.used} admitted · {gate.units-gate.used} remaining</p><input type="hidden" name="code" value={code}/><input required aria-label="People entering" name="count" type="number" min="1" max={gate.units-gate.used} defaultValue="1"/><button className="primary" disabled={busy||gate.units===gate.used}>Admit</button></form>}</>}
  </main></div></>
 }

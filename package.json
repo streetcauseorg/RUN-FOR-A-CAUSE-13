@@ -14,7 +14,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "exceljs": "^4.4.0",
-    "jsqr": "^1.4.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "nodemailer": "^11.4.1",

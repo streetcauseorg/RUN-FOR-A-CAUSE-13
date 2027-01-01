@@ -24,6 +24,7 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   for i,level in enumerate(["L8","L6","L4","L2"],1):
    text=post(admin,"add",name="Leader "+level,level=level,parent=parent,phone="900000000"+str(i),password=password,email=level+"@example.test",college="Test College")
    parent=text.split()[-1]
+   assert parent==f"V{i:04d}",parent
   volunteer=client()
   post(volunteer,"register",name="New Member",phone="9000000005",password=password,email="new@example.test",college="Test College",parent=parent)
   post(volunteer,"login",False,phone="9000000005",password=password)
@@ -56,8 +57,18 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   buyer.get_by_text("Simulate buyer payment").click(timeout=5000)
   buyer.wait_for_selector("img.code",timeout=5000)
   ticket=buyer.url.split("=")[1]
+  shown=buyer.locator(".pass").inner_text()
+  for text in ["Test Buyer","3","28 February 2027","To be confirmed","RFC13-P-","New Member"]:assert text in shown,(text,shown)
   post(volunteer,"simulate",False,code=code)
   post(volunteer,"admit",False,code=ticket,count=1)
+  gate=admin.new_page()
+  gate.goto(url)
+  gate.get_by_text("Check-in",exact=True).first.click()
+  assert not gate.get_by_text("camera",exact=False).count()
+  gate.fill('[name=code]',ticket)
+  gate.get_by_text("Check pass",exact=True).click()
+  gate.get_by_text("0 admitted · 3 remaining").wait_for()
+  gate.close()
   assert post(admin,"admit",code=ticket,count=2)["used"]==2
   post(admin,"admit",False,code=ticket,count=2)
   assert post(admin,"admit",code=ticket,count=1)["used"]==3

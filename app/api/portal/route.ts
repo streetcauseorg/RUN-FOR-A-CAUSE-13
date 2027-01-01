@@ -7,7 +7,7 @@ import nodemailer from "nodemailer"
 
 async function view(d,m,b){
  if(b.ticket){
-  const row=await one(d,"SELECT id,name,units,type,status,paid,used FROM rfc13.orders WHERE token=$1 AND status='Paid'",b.ticket)
+  const row=await one(d,"SELECT o.id,o.name,o.units,o.type,o.status,o.paid,o.used,m.name AS volunteer FROM rfc13.orders o JOIN rfc13.members m ON m.id=o.owner WHERE o.token=$1 AND o.status='Paid'",b.ticket)
   check(row,"Document unavailable.")
   const config=await settings(d)
   return {...row,event:config.event||"2027-02-28",venue:config.venue||"To be confirmed"}

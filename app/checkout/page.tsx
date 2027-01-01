@@ -1,6 +1,7 @@
 ﻿"use client"
 import {useEffect,useState} from "react"
-import {api,Brand,QR,money,time} from "../ui"
+import {api,Brand,money,time} from "../ui"
+import {Pass} from "../pass"
 export default function Checkout(){
  const [r,set]=useState<any>(),[error,fail]=useState("")
  const [ticket,show]=useState("")
@@ -15,13 +16,13 @@ export default function Checkout(){
   }catch(e){fail(e.message)}
  }
  useEffect(()=>{load()},[])
- return <><Brand/><main className="narrow">
+ const isPass=ticket&&r?.type==="Pass"
+ return <>{!isPass&&<Brand/>}<main className="narrow">
  {error?<p role="alert">{error}</p>:!r?<p>Loading booking...</p>:<>
  <h1>{ticket?r.type==="Pass"?"Group pass":"Donation receipt":"Test checkout"}</h1>
- <section className="bib"><span>{r.name}</span><strong>{money(r.units)}</strong><span>{r.units} {r.type==="Pass"?"passes":"donation units"}</span>
- {ticket&&r.type==="Pass"&&<><QR value={ticket}/><span>{r.used} admitted · {r.units-r.used} remaining</span><span>{r.event} · {r.venue}</span></>}
+ {isPass?<Pass pass={r} ticket={ticket}/>:<section className="bib"><span>{r.name}</span><strong>{money(r.units)}</strong><span>{r.units} {r.type==="Pass"?"passes":"donation units"}</span>
  {ticket&&r.type==="Donation"&&<span>Thank you. No entry rights or 80G certification.</span>}
- <span>{r.id}</span><span>{r.paid?time(r.paid):r.status}</span></section>
+ <span>{r.id}</span><span>{r.paid?time(r.paid):r.status}</span></section>}
  <p>Test environment · No real payment or event entry.</p>
  {ticket?<button className="primary" onClick={()=>print()}>Print or save PDF</button>:r.status==="Pending"&&<><p>Expires {time(r.expires)} IST</p><button className="primary" onClick={async()=>{try{await api({action:"simulate",code:new URLSearchParams(location.search).get("code")});await load()}catch(e){fail(e.message)}}}>Simulate buyer payment</button></>}
  </>}
