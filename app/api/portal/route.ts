@@ -1,5 +1,5 @@
 import {NextRequest} from "next/server"
-import {forgot,reset} from "../../../lib/recovery.mjs"
+import {forgot,reset,adminReset} from "../../../lib/recovery.mjs"
 import {database,random,provision} from "../../../lib/accounts.mjs"
 import {one,run,log,identity,check,register,decide,snapshot,settings,transaction} from "../../../lib/portal.mjs"
 import {order,gate,settle,recheck} from "../../../lib/orders.mjs"
@@ -39,6 +39,7 @@ async function perform(d,m,b,local){
   return await view(d,null,{code:b.code})
  }
  check(m,"Sign in again.")
+ check(!m.mustChange,"Choose a new password first.")
  if(b.action==="terms"){
   await run(d,"UPDATE rfc13.members SET terms=$1 WHERE id=$2",Date.now(),m.id)
   return "Terms accepted"
@@ -54,9 +55,12 @@ async function perform(d,m,b,local){
  }
  check(m.level==="Admin")
  if(b.action==="add")return register(d,m,b)
+ if(b.action==="resetPassword")return await adminReset(d,m,b.id)
  if(b.action==="settings"){
+  const first=String(b.first_password||"").trim()
+  check(!first||first.length>=8&&first.length<=200,"Use 8 to 200 characters for the first-time password.")
   return await transaction(d,async()=>{
-   for(const key of ["event","venue","terms","about","privacy","refunds","contact","L1_KIT","L2_KIT","DONOR_KIT","SC_MAIN_DECK","OPEN_LIBRARIES"]){
+   for(const key of ["event","venue","terms","about","privacy","refunds","contact","first_password","L1_KIT","L2_KIT","DONOR_KIT","SC_MAIN_DECK","OPEN_LIBRARIES"]){
     const v=String(b[key]||"").trim()
     check(v.length<=5000&&(key!==key.toUpperCase()||!v||/^https:\/\//.test(v)),"Use HTTPS for resources and keep text under 5000 characters.")
     await run(d,"INSERT INTO rfc13.settings VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,v)

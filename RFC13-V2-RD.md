@@ -15,6 +15,8 @@ Work is on the local branch `portal-fixes`. Nothing is published yet.
 | PAY-6 Block test payments in production | Built |
 | PAY-8 One tap, one sale | Built |
 | SEC-1 Survive a dropped database connection | Built |
+| ADM-3 Admin password reset (Stage B) | Built |
+| ONB-1 New password at first login (Stage B) | Built for people added by Admin |
 
 Stage A still has to pass with real Razorpay test keys before it is accepted.
 
@@ -28,6 +30,7 @@ Stage A still has to pass with real Razorpay test keys before it is accepted.
 | Volunteer numbers start at V0001 | Changed in the local project folder, not yet published. ONB-2 is done there |
 | The portal will run on Vercel | See "Running on Vercel" in section 6 |
 | Every pass has a QR. The final design will be shared, and a mock is used until then | The mock is in the local project folder (`app/pass.tsx`), not yet published |
+| Volunteers who forget their password go to the Admin, who resets them to a common first-time password | See ADM-3. The login page no longer offers a reset email |
 | Vercel Pro will not be used | See VER-1 and VER-7 |
 | Camera scanning is removed for now and will be added back later | Removed from the local project folder, not yet published. See section 7 |
 
@@ -157,7 +160,7 @@ The plan's target is under 500 ms at 100 to 250 people. Just 30 at once already 
 | EML-3 | Critical | Imported people get a reset link that expires in 30 minutes | New accounts get a set-password link valid for 7 days. Forgot Password links stay at 30 minutes |
 | EML-4 | High | A volunteer cannot resend a pass or receipt | A Resend button on paid sales, limited to once a minute |
 | EML-5 | Medium | An email interrupted while sending stays stuck | Retry it automatically after 10 minutes |
-| ONB-1 | High | People added by Admin can keep the password Admin chose | They must set their own password at first login, before anything else |
+| ONB-1 | Built for people added by Admin | Their password was set by Admin and could be kept | They must set their own password at first login, before anything else |
 | ONB-2 | Done locally | The published version starts at V0067 | Start at V0001. Run `npm run db:migrate` again on any existing database. It restarts at 1 only if no number has been issued |
 | ONB-3 | High | If an L2 is deactivated, their pending requests are stuck | Admin can approve, reject or reassign any request |
 
@@ -169,7 +172,8 @@ EML-3 and ONB-1 replace the BRD's emailed temporary password with a safer set-pa
 |---|---|---|
 | ADM-1 | Critical | Edit a volunteer's name, phone, email and college |
 | ADM-2 | Critical | Move a volunteer to another senior. Their sales and number stay with them, and loops are refused |
-| ADM-3 | Critical | Send a volunteer a password reset link |
+| ADM-3 | Built | Admin finds the volunteer by ID and clicks Reset password. This sets the common first-time password from Settings, signs the volunteer out everywhere and clears any sign-in block. At the next sign-in they must choose a new password before they can do anything else. Known risk: until they do, anyone who knows their phone number and the common password can take the account. Change the common password regularly |
+| ADM-9 | High | Provide a way to recover the Admin's own password. Reset emails need an admin to send them, so a locked-out Admin has no way in |
 | ADM-4 | High | Replace the L8 or L6. Today a deactivated L8 or L6 still blocks a new one |
 | ADM-5 | High | Filter transactions by status, type and date |
 | ADM-6 | Medium | Set level titles and show them on ID cards, dashboards and reports |

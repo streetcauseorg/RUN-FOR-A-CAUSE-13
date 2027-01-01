@@ -15,7 +15,7 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
    c.set_default_timeout(5000)
    return c
   def post(c,action,ok=True,**fields):
-   r=c.request.post(url+"/api/"+("account" if action=="login" else "portal"),data={"action":action,**fields},headers={"Origin":url})
+   r=c.request.post(url+"/api/"+("account" if action in ("login","change") else "portal"),data={"action":action,**fields},headers={"Origin":url})
    assert r.ok==ok,(action,r.status,r.text()[:100])
    return r.json()
   admin=client()
@@ -30,6 +30,8 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   post(volunteer,"login",False,phone="9000000005",password=password)
   lead=client()
   post(lead,"login",phone="9000000004",password=password)
+  post(lead,"terms",False)
+  post(lead,"change",password=password,next=password+"L")
   post(lead,"terms")
   post(admin,"settings",L2_KIT="https://example.org/role")
   assert lead.request.get(url+"/api/resource?key=L2_KIT").json()["url"]=="https://example.org/role"

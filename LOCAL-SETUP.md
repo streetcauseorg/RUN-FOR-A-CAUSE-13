@@ -25,7 +25,7 @@ Run npm run build after code changes. For isolated local testing with a developm
 
 1. Choose Set up administrator on the login page. This option is available only for the local setup host while no ADMIN user exists. Use a ten-digit phone and a unique test password. Sign in.
 2. Set the event details, approved public copy, terms and official HTTPS resource links in Settings.
-3. Add L8, L6, L4 and L2 in that order using Add volunteer. Assign each person to their immediate senior. L1 registration becomes available after an active L2 exists. Accounts created individually use the password entered by the administrator.
+3. Add L8, L6, L4 and L2 in that order using Add volunteer. Assign each person to their immediate senior. L1 registration becomes available after an active L2 exists. Accounts created individually start with the password entered by the administrator, and the volunteer must replace it at first sign-in. To reset a volunteer, set the first-time password in Settings, then search for their number in Volunteers and choose Reset password.
 4. Alternatively use Import to preview a CSV or XLSX with Name, Phone, Email, College, Level and Reports to. Use an existing volunteer ID or a phone number for Reports to. A new parent in the same sheet must be referenced by phone. Imports are limited to 2,500 rows and 5 MB. Imported accounts need reset email delivery before first sign-in. Review the queue promptly because reset links expire in 30 minutes.
 5. Register an L1, approve the request as the assigned L2, then sign in as the L1 and accept the terms.
 6. Create a sale. Open the checkout link on this computer and complete the test payment. Refresh status to see the ticket or receipt. Only a pass can be admitted. Use Check-in as an admin or assigned scanner. Loopback links are local to this computer.
@@ -45,6 +45,6 @@ The five resource settings can also be supplied through RFC_L1_KIT, RFC_L2_KIT, 
 
 ## Verification
 
-Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py and python tests/payments.py with ports 3021, 3018 and 3022 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
+Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py and python tests/reset.py with ports 3021, 3018, 3022 and 3023 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
 
 The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, queue automation, backups, data retention, large-scale load testing, event rehearsal, admin transfers, scanner reporting and leaderboard image generation.
