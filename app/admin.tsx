@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react"
-import {api,money,time,Applicant,Contact,Field} from "./ui"
+import {api,money,time,Contact,Field} from "./ui"
+import {RequestTable} from "./requests"
 import {useView,useList,Waiting} from "./live"
 import {info} from "./addresses.mjs"
 
@@ -45,9 +46,8 @@ export function Approvals({run,busy}:any){
  const list=useList("requests"),seniors=useView("seniors")
  if(!list.data||!seniors.data)return <Waiting error={list.error||seniors.error} retry={()=>{list.retry();seniors.retry()}}/>
  if(!list.data.rows.length)return <><p>No pending requests.</p>{list.pager}</>
- return <>{list.data.rows.map(p=><section key={p.number}><Applicant p={p}/><p>{p.parent?"Chose "+p.parentName+" ("+p.parent+")"+(p.parentActive?"":". This "+above[p.level]+" is deactivated, so choose another before approving."):"Only you can approve an L8."}</p>
-  <div className="row">{["Approve","Reject"].map(decision=><button key={decision} disabled={busy||decision==="Approve"&&!!p.parent&&!p.parentActive} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</div>
-  {p.parent&&<form className="stack" onSubmit={e=>{e.preventDefault();run({action:"reassign",number:p.number,parent:new FormData(e.currentTarget).get("parent")})}}><Seniors people={seniors.data} level={above[p.level]} skip={p.parent} label={"Give to another "+above[p.level]}/><button disabled={busy}>Give request</button></form>}</section>)}{list.pager}</>
+ return <><RequestTable {...{run,busy}} rows={list.data.rows} senior={p=>p.parent?<><span>{p.parentName} ({p.parent}){!p.parentActive&&" is deactivated. Choose another before approving."}</span>
+  <details><summary>Give to another {above[p.level]}</summary><form className="give" onSubmit={e=>{e.preventDefault();run({action:"reassign",number:p.number,parent:new FormData(e.currentTarget).get("parent")})}}><Seniors people={seniors.data} level={above[p.level]} skip={p.parent} label={"New "+above[p.level]}/><button disabled={busy}>Give request</button></form></details></>:"Admin"}/>{list.pager}</>
 }
 export function Review(){
  const list=useList("review"),data=list.data

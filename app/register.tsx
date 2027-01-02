@@ -48,14 +48,21 @@ export function Register({data,submit,done}){
  // There is one L8 and one L6.
  const filled=l=>["L8","L6"].includes(l)&&leaders.some(p=>p.level===l)
  const same=e=>{const f=e.currentTarget.form;f.confirm.setCustomValidity(f.confirm.value===f.password.value?"":"The passwords do not match.")}
- return <form className="stack" onSubmit={submit("register",done)}>
+ // A browser can quietly fill in someone else's saved name, so people see what will be sent.
+ const send=submit("register",done)
+ const review=e=>{
+  const f=new FormData(e.currentTarget)
+  if(confirm(`Please check your details.\n\nLevel: ${f.get("level")}\nName: ${f.get("name")}\nPhone: ${f.get("phone")}\nEmail: ${f.get("email")}\n\nAre these correct?`))send(e)
+  else e.preventDefault()
+ }
+ return <form className="stack" autoComplete="off" onSubmit={review}>
  <label className="field"><span>Register as</span><select name="level" value={level} onChange={e=>set(e.target.value)}>{["L1","L2","L4","L6","L8"].map(l=><option key={l} value={l} disabled={filled(l)}>{l}{filled(l)?" (already filled)":""}</option>)}</select></label>
- {senior&&!choices.length?<p>{level} registration opens once there is an {senior} to approve it.</p>:<>
+ {senior&&!choices.length?<><label className="field"><span>Select your {senior}</span><select disabled><option>No {senior} has been approved yet</option></select></label><p>{level} registration opens once an {senior} has registered and been approved.</p></>:<>
  <ul><li>{senior?"Your "+senior:"The Admin"} must approve your request before you can sign in.</li>{senior&&<li>Please select the correct {senior}.</li>}</ul>
- <Field label="Full name" name="name"/>
- <div className="pair"><Field label="Phone number" name="phone" type="tel"/><Field label="Email" name="email" type="email"/></div>
- <Field label="College" name="college"/>
- <label className="field"><span>Address</span><textarea name="address" required minLength={5} maxLength={300} rows={3}/></label>
+ <Field label="Full name" name="name" fill="off"/>
+ <div className="pair"><Field label="Phone number" name="phone" type="tel" fill="off"/><Field label="Email" name="email" type="email" fill="off"/></div>
+ <Field label="College" name="college" fill="off"/>
+ <label className="field"><span>Address</span><textarea name="address" autoComplete="off" required minLength={5} maxLength={300} rows={3}/></label>
  <IdProof/>
  <div className="pair">{[["password","Create password"],["confirm","Confirm password"]].map(([name,label])=><label className="field" key={name}><span>{label}</span><input name={name} type="password" required minLength={8} maxLength={200} autoComplete="new-password" onChange={same}/></label>)}</div>
  <small>At least 8 characters, and not your phone number.</small>

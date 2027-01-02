@@ -38,6 +38,10 @@ with postgres() as env,sync_playwright() as pw:
   # every field is needed, and only a JPEG of a sensible size is kept
   for bad in [dict(address=""),dict(address="x"*301),dict(accept=""),dict(proof=""),dict(proof="PHN2Zz4="*50),dict(proof=form["proof"]+"A"*420000),dict(proof=None)]:apply(1,"L8",ok=400,**bad)
   assert admin.waiting()==[]
+  # before anyone has joined, the form says whose approval is missing
+  first=pw.chromium.launch();p=first.new_page();p.goto(url+"/register")
+  for level,senior in (("L1","L2"),("L2","L4"),("L4","L6"),("L6","L8")):p.select_option("[name=level]",level);p.get_by_text(f"Select your {senior}").wait_for();p.get_by_text(f"No {senior} has been approved yet").wait_for(state="attached")
+  first.close()
   apply(1,"Admin",ok=400);apply(1,"L9",ok=400);apply(1,"L6",ok=400);apply(1,"L8","ADMIN",400)
   # each level is approved by the one above, in a single step
   ids,who={},{"Admin":admin}
@@ -73,16 +77,16 @@ with postgres() as env,sync_playwright() as pw:
   b=pw.chromium.launch();errors=[]
   def page():
    p=b.new_context(viewport=dict(width=390,height=844)).new_page();p.set_default_timeout(6000);p.on("pageerror",lambda e:errors.append(str(e)));return p
-  p=page();p.goto(url);p.get_by_text("Register as a volunteer").wait_for();assert not p.locator("a[href='/demo']").count();p.get_by_text("Register as a volunteer").click();p.wait_for_url("**/register")
+  p=page();p.goto(url);p.get_by_text("Register as a volunteer").wait_for();assert not p.locator("a[href='/demo']").count();p.get_by_text("Register as a volunteer").click();p.wait_for_url("**/register");p.wait_for_selector("[type=file]")
   assert p.locator("[name=level] option[disabled]").all_inner_texts()==["L6 (already filled)","L8 (already filled)"]
   clean=lambda p:not any(t in p.inner_text("body").lower() for t in ("test portal","test environment","fictional","test payments"))
   assert clean(p)
   p.select_option("[name=level]","L2");p.get_by_text("Your L4 must approve").wait_for()
   assert len(p.locator("[name=parent] option").all())==3
   p.select_option("[name=parent]",ids["L4"])
-  for k,v in dict(name="Phone Person",phone="9000000020",email="p20@example.test",college="Test",address="12 Long Road\nHyderabad 500001",password=password,confirm="something-else").items():p.fill(f"[name={k}]",v)
+  for k,v in dict(name="Phone Person",phone="9000000020",email="a.very.long.name.p20@example.test",college="St. Francis College for Women",address="12 Long Road\nHyderabad 500001",password=password,confirm="something-else").items():p.fill(f"[name={k}]",v)
   submit=p.get_by_role("button",name="Submit")
-  def choose(name,data):p.set_input_files("[type=file]",dict(name=name,mimeType="image/png",buffer=data))
+  def choose(name,data):p.set_input_files("[type=file]",dict(name=name,mimeType="image/png",buffer=data),timeout=30000)
   choose("notes.png",b"not a picture");p.get_by_text("This file could not be opened").wait_for();assert not p.locator("img.proof").count()
   # a big, noisy photo must still end up small
   big=io.BytesIO();Image.frombytes("RGB",(3000,2200),os.urandom(3000*2200*3)).save(big,"PNG",compress_level=0);choose("id.png",big.getvalue());p.locator("img.proof").wait_for(timeout=20000)
@@ -91,14 +95,25 @@ with postgres() as env,sync_playwright() as pw:
   p.check("[name=accept]");submit.click();assert p.evaluate("document.querySelector('[name=confirm]').validationMessage")=="The passwords do not match."
   p.fill("[name=confirm]",password)
   assert p.evaluate("document.documentElement.scrollWidth")<=390;p.screenshot(path="register.png",full_page=True)
-  submit.click();p.get_by_text("Your L4 must approve it before you can sign in.").wait_for()
+  asked=[];p.once("dialog",lambda d:(asked.append(d.message),d.dismiss()));submit.click();p.wait_for_timeout(300)
+  assert "Name: Phone Person" in asked[0] and "Email: a.very.long.name.p20@example.test" in asked[0] and len(admin.waiting())==0 # going back sends nothing and keeps the form
+  assert p.input_value("[name=name]")=="Phone Person"
+  p.once("dialog",lambda d:d.accept());submit.click();p.get_by_text("Your L4 must approve it before you can sign in.").wait_for()
   p=page();p.goto(url);p.select_option("[name=level]","L4");p.fill("[name=login]","p3@example.test");p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.wait_for_selector("nav")
-  p.locator(".menu-button").click();p.locator("nav a").filter(has_text="Pending Approvals (1)").click();p.get_by_text("Phone Person · L2").wait_for();p.get_by_text("12 Long Road").wait_for()
+  p.locator(".menu-button").click();p.locator("nav a").filter(has_text="Pending Approvals (1)").click();p.get_by_text("Phone Person",exact=True).wait_for();assert p.evaluate("document.documentElement.scrollWidth")<=390;p.screenshot(path="register-requests.png",full_page=True)
+  assert p.locator(".requests td").evaluate_all("x=>x.map(c=>c.dataset.label)")==["Name","Level","Phone","Email","College","Address","ID proof","Registered","Decision"]
+  wide=b.new_page(viewport=dict(width=1900,height=800));wide.goto(url);wide.select_option("[name=level]","Admin");wide.fill("[name=login]","9000000000");wide.fill("[name=password]",password);wide.get_by_role("button",name="Sign in").click();wide.locator("nav a").filter(has_text="Pending Approvals").click();wide.locator(".requests th").first.wait_for();wide.wait_for_timeout(300)
+  for width in (1366,1900):
+   wide.set_viewport_size(dict(width=width,height=800));assert wide.evaluate("(()=>{const t=document.querySelector('.table');return t.scrollWidth<=t.clientWidth})()"),width
+  wide.get_by_text("Give to another L4").click();wide.select_option("[name=parent]",second);wide.get_by_text("Give request").click();wide.get_by_text(f"({second})").wait_for();wide.get_by_text("Give to another L4").click() if not wide.locator("[name=parent]").is_visible() else None;wide.select_option("[name=parent]",ids["L4"]);wide.get_by_text("Give request").click();wide.get_by_text(f"({ids['L4']})").wait_for();wide.screenshot(path="register-requests-wide.png");wide.close();p.get_by_text("12 Long Road").wait_for()
   number=who["L4"].waiting()[0]["number"];shown=Image.open(io.BytesIO(who["L4"].photo(number)));assert shown.format=="JPEG" and shown.size==(1600,1000)
-  with p.context.expect_page() as opened:p.get_by_text("View ID proof").click()
-  opened.value.wait_for_load_state();assert opened.value.evaluate("document.images[0].naturalWidth")==1600;opened.value.close()
+  box=p.locator("dialog.id-photo")
+  def look():p.get_by_text("View ID proof").click();box.locator("img").wait_for();assert box.locator("img").evaluate("i=>i.decode().then(()=>i.naturalWidth)")==1600
+  look();assert p.evaluate("document.documentElement.scrollWidth")<=390;p.screenshot(path="register-id.png");box.get_by_role("button",name="Close").click();box.wait_for(state="detached")
+  look();p.keyboard.press("Escape");box.wait_for(state="detached")
+  look();p.mouse.click(5,5);box.wait_for(state="detached")
   p.get_by_role("button",name="Approve").click();p.get_by_text("Approved ·").wait_for()
-  enter(20,"L2")
+  c=Client();c.post("login",login="a.very.long.name.p20@example.test",password=password,level="L2")
   # Admin sees the address and can correct it, and every look at an ID is in the audit log
   s,people=admin.call("/api/portal?view=people&q=p20@");one=people["rows"][0];assert "500001" in one["address"]
   details={k:one[k] for k in ("id","name","phone","email","college")}
@@ -109,6 +124,11 @@ with postgres() as env,sync_playwright() as pw:
   admin.post("add",name="Added Person",phone="9000000030",email="p30@example.test",college="Test",level="L1",parent=ids["L2"])
   c=Client();c.post("login",login="p30@example.test",password="9000000030",level="L1");c.post("change",password="9000000030",next=password)
   p=page();p.goto(url);p.select_option("[name=level]","L1");p.fill("[name=login]","p30@example.test");p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.get_by_text("Buyers pay online through this portal.",exact=False).wait_for();assert clean(p);p.get_by_text("Accept terms and continue").click();p.wait_for_selector("nav");assert clean(p)
+  # each level is offered only the level above it
+  p=page();p.goto(url+"/register");p.wait_for_selector("[type=file]")
+  for level,names in (("L1",["Person 4","Phone Person"]),("L2",["Person 3","Person 12"])):
+   p.select_option("[name=level]",level);offered=p.locator("[name=parent] option").all_inner_texts()[1:]
+   assert all(any(o.startswith(n+" ·") for o in offered) for n in names) and not any(o.startswith("Person 5") for o in offered),offered
   # on a computer
   p=b.new_page(viewport=dict(width=1440,height=900));p.goto(url+"/register");p.locator("[name=accept]").wait_for();p.screenshot(path="register-wide.png",full_page=True)
   assert not errors,errors
