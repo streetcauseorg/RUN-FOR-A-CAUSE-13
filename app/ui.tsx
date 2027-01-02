@@ -20,6 +20,7 @@ export function Brand(){
 export function Field({label,name,type="text",value="",required=true}:{label:string,name:string,type?:string,value?:string,required?:boolean}){
  return <label className="field"><span>{label}</span><input name={name} type={type} defaultValue={value} required={required} pattern={type==="tel"?"[0-9]{10}":undefined} minLength={type==="password"?8:undefined} maxLength={200}/></label>
 }
+export const Applicant=({p})=><><h2>{p.name} · {p.level}</h2><p>{p.college} · {p.phone} · {p.email}</p>{p.address&&<p>{p.address}</p>}<p>{p.proof?<a href={"/api/proof?number="+p.number} target="_blank" rel="noreferrer">View ID proof</a>:"No ID proof"}</p></>
 export function Contact({person=false,password=true}){
  return <><Field label="Full name" name="name"/><Field label="Phone number" name="phone" type="tel"/><Field label="Email" name="email" type="email"/>{person&&<><Field label="College" name="college"/>{password&&<Field label="Password (8 characters minimum)" type="password" name="password"/>}</>}</>
 }

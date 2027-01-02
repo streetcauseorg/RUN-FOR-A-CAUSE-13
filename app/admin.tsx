@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react"
-import {api,money,time,Contact,Field} from "./ui"
+import {api,money,time,Applicant,Contact,Field} from "./ui"
 import {useView,useList,Waiting} from "./live"
 import {info} from "./addresses.mjs"
 
@@ -20,7 +20,7 @@ export function Volunteers({run,busy}:any){
  return <>{list.filter("Search by name, number, phone or email")}
  <label>Show<select value={show} onChange={e=>{only(e.target.value);list.first()}}>{["All","Active","Deactivated","Not signed in yet"].map(s=><option key={s}>{s}</option>)}</select></label>
  {!list.data?<Waiting {...list}/>:<><p>{list.data.total} volunteers</p>
- <ul className="cards">{list.data.rows.map(p=><li key={p.id}><b>{p.name} · {p.level} · {p.id}</b><small>{p.college}{p.parent&&" · Reports to "+p.parentName+" ("+p.parent+")"}</small><small>{p.phone} · {p.email}</small>
+ <ul className="cards">{list.data.rows.map(p=><li key={p.id}><b>{p.name} · {p.level} · {p.id}</b><small>{p.college}{p.parent&&" · Reports to "+p.parentName+" ("+p.parent+")"}</small><small>{p.phone} · {p.email}</small>{p.address&&<small>{p.address}</small>}
  {!p.active?<small>Deactivated</small>:p.fresh&&<small>Has not chosen a password yet</small>}
  <div className="row"><button onClick={()=>edit(open===p.id?"":p.id)} aria-expanded={open===p.id}>{open===p.id?"Close":"Edit or move"}</button>
  <button disabled={busy} onClick={()=>{if(confirm((p.active?"Deactivate ":"Activate ")+p.name+"?"))run({action:"toggle",id:p.id})}}>{p.active?"Deactivate":"Activate"}</button>
@@ -29,6 +29,7 @@ export function Volunteers({run,busy}:any){
  {open===p.id&&<><form className="stack" onSubmit={send("edit",p.id)}><h2>Details</h2>
  <label>Full name<input name="name" required maxLength={80} defaultValue={p.name}/></label><label>Phone number<input name="phone" type="tel" required pattern="[0-9]{10}" defaultValue={p.phone}/></label>
  <label>Email<input name="email" type="email" required maxLength={200} defaultValue={p.email||""}/></label><label>College<input name="college" required maxLength={120} defaultValue={p.college||""}/></label>
+ <label>Address<textarea name="address" maxLength={300} defaultValue={p.address||""}/></label>
  <button className="primary" disabled={busy}>Save details</button></form>
  {above[p.level]&&<form className="stack" onSubmit={send("move",p.id)}><h2>Move to another senior</h2><p>They keep their number, sales and own team.</p><Seniors people={people} level={above[p.level]} skip={p.parent} label="New senior"/><button disabled={busy}>Move</button></form>}
  <form className="stack" onSubmit={send("level",p.id,"Change the level of "+p.name+" ("+p.id+")?")}><h2>Change level</h2><p>They keep their number, password and own sales. Their sales will count for the new senior.{p.level!=="L1"&&" Hand over their team first."}</p><LevelAndSenior people={people} now={p.level} skip={p.id}/><button disabled={busy}>Change level</button></form>
@@ -44,9 +45,9 @@ export function Approvals({run,busy}:any){
  const list=useList("requests"),seniors=useView("seniors")
  if(!list.data||!seniors.data)return <Waiting error={list.error||seniors.error} retry={()=>{list.retry();seniors.retry()}}/>
  if(!list.data.rows.length)return <><p>No pending requests.</p>{list.pager}</>
- return <>{list.data.rows.map(p=><section key={p.number}><h2>{p.name}</h2><p>{p.college} · Chose {p.parentName} ({p.parent}){!p.parentActive&&". This L2 is deactivated, so choose another before approving."}</p>
-  <div className="row">{["Approve","Reject"].map(decision=><button key={decision} disabled={busy||decision==="Approve"&&!p.parentActive} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</div>
-  <form className="stack" onSubmit={e=>{e.preventDefault();run({action:"reassign",number:p.number,parent:new FormData(e.currentTarget).get("parent")})}}><Seniors people={seniors.data} level="L2" skip={p.parent} label="Give to another L2"/><button disabled={busy}>Give request</button></form></section>)}{list.pager}</>
+ return <>{list.data.rows.map(p=><section key={p.number}><Applicant p={p}/><p>{p.parent?"Chose "+p.parentName+" ("+p.parent+")"+(p.parentActive?"":". This "+above[p.level]+" is deactivated, so choose another before approving."):"Only you can approve an L8."}</p>
+  <div className="row">{["Approve","Reject"].map(decision=><button key={decision} disabled={busy||decision==="Approve"&&!!p.parent&&!p.parentActive} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</div>
+  {p.parent&&<form className="stack" onSubmit={e=>{e.preventDefault();run({action:"reassign",number:p.number,parent:new FormData(e.currentTarget).get("parent")})}}><Seniors people={seniors.data} level={above[p.level]} skip={p.parent} label={"Give to another "+above[p.level]}/><button disabled={busy}>Give request</button></form>}</section>)}{list.pager}</>
 }
 export function Review(){
  const list=useList("review"),data=list.data

@@ -1,4 +1,4 @@
-from pg_fixture import postgres
+from pg_fixture import postgres,form
 from playwright.sync_api import sync_playwright
 import os,subprocess,tempfile,time,secrets,urllib.parse,openpyxl
 url="http://127.0.0.1:3021"
@@ -26,7 +26,7 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
    parent=text.split()[-1]
    assert parent==f"V{i:04d}",parent
   volunteer=client()
-  post(volunteer,"register",name="New Member",phone="9000000005",password=password,email="new@example.test",college="Test College",parent=parent)
+  post(volunteer,"register",name="New Member",phone="9000000005",password=password,email="new@example.test",college="Test College",parent=parent,**form)
   post(volunteer,"login",False,phone="9000000005",password=password)
   lead=client()
   post(lead,"login",phone="9000000004",password=password)
@@ -46,7 +46,6 @@ with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() a
   p.fill('[name=password]',password)
   def click(text):p.get_by_text(text,exact=True).first.click()
   click("Sign in")
-  click("Accept terms and continue")
   p.wait_for_selector("nav")
   post(volunteer,"settings",False)
   p.locator(".dash button").first.click()

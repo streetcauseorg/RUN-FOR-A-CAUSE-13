@@ -1,4 +1,4 @@
-from pg_fixture import postgres
+from pg_fixture import postgres,form
 from playwright.sync_api import sync_playwright
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -125,7 +125,7 @@ with postgres() as base,sync_playwright() as pw:
   admin.post("move",id=ids["L1"],parent=ids["L2b"])
   assert [o["id"] for o in other.view("report",kind="All")["rows"]]==[first]
   # a deactivated L2's requests can be reassigned or handed over
-  def apply(n):Client().post("register",name=f"Applicant {n}",phone=f"91000000{n}",email=f"a{n}@example.test",college="Test",parent=ids["L2"],password=password)
+  def apply(n):Client().post("register",name=f"Applicant {n}",phone=f"91000000{n}",email=f"a{n}@example.test",college="Test",parent=ids["L2"],password=password,**form)
   apply(10);apply(11);admin.post("toggle",id=ids["L2"])
   waiting=admin.view("requests")["rows"];assert len(waiting)==2
   admin.post("decide",False,number=waiting[0]["number"],decision="Approve")
@@ -139,7 +139,7 @@ with postgres() as base,sync_playwright() as pw:
   assert sql(f"SELECT parent FROM rfc13.members WHERE id='{ids['L4']}'")[0]["parent"]==ids["L6b"]
   subprocess.run(["node","lib/migrate.mjs"],env=env,check=True,capture_output=True) # still repeatable with two L6 rows
   # screens
-  apply_to=Client();apply_to.post("register",name="Screen Applicant",phone="9100000012",email="a12@example.test",college="Test",parent=ids["L2b"],password=password)
+  apply_to=Client();apply_to.post("register",name="Screen Applicant",phone="9100000012",email="a12@example.test",college="Test",parent=ids["L2b"],password=password,**form)
   b=pw.chromium.launch();errors=[]
   for width in (390,1440):
    p=b.new_context(viewport=dict(width=width,height=900)).new_page();p.set_default_timeout(6000);p.on("pageerror",lambda e:errors.append(str(e)))

@@ -105,6 +105,8 @@ footer{padding-bottom:9.5rem;background-size:100% 150px}h1{font-size:2.2rem}sect
 .message:not(:empty){position:sticky;top:0;z-index:3;background:var(--gold);color:var(--navy);padding:1rem;text-align:center;font-weight:600}
 .saleLine{display:flex;justify-content:space-between;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:1rem .2rem}
 .saleLine small{display:block}.saleLine span:last-child{text-align:right}
+.long{align-items:start}.long .stack{max-width:none}.stack ul{margin:0;padding-left:1.2rem}.stack li{margin-bottom:.4rem}.stack .check{font-weight:600}
+.pair{display:grid;gap:1.1rem;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));align-items:start}.proof{display:block;max-width:100%;max-height:16rem;border-radius:var(--r)}
 .code{display:block;width:min(100%,280px);margin:1rem auto}
 @media(max-width:48rem){.entry{display:block}.panel{padding:1rem}}
 @media print{nav,.demo,button,.links{display:none!important}.shell{display:block!important}body{background:white;color:black}}

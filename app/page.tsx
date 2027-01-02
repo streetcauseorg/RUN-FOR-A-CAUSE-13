@@ -7,6 +7,7 @@ import {Resources} from "./extras"
 import {Volunteers,Approvals,MailQueue,AddVolunteer,Settings,Review,Audit} from "./admin"
 import {Team,Leaderboard,SaleList,Sale,Requests,Export} from "./screens"
 import {Version} from "./live"
+import {Register,Terms} from "./register"
 import {addresses,info,find} from "./addresses.mjs"
 import {api,Brand,Contact,Field,money} from "./ui"
 
@@ -15,16 +16,16 @@ function Public({data,run,submit,path,visit}){
  const token=new URLSearchParams(location.search).get("reset")||"",key=path.slice(1)
  const screen=Object.hasOwn(info,key)||["register","forgot-password"].includes(key)||key==="setup"&&data.setup?key:token?"reset":"login"
  const back=()=>visit("/")
- return <><main className="wide entry"><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal{data.test&&" · Test environment"}</p>{data.test&&<a href="/demo">Explore the sample portal →</a>}</div>
+ return <><main className={"wide entry"+(screen==="register"?" long":"")}><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal{data.test&&" · Test environment"}</p>{data.test&&<a href="/demo">Explore the sample portal →</a>}</div>
  <section className="panel">
- {screen==="login"?<><h2>Volunteer login</h2><AccountForm done={()=>run()}/><div className="actions"><button onClick={()=>visit("/register")}>Register as a new L1</button><button onClick={()=>visit("/forgot-password")}>Forgot password</button>{data.setup&&<button className="primary" onClick={()=>visit("/setup")}>Set up administrator</button>}</div></>:screen==="forgot-password"?<><h2>Forgot password</h2><p>Contact the Admin and give your volunteer number, such as V0007. They will reset your password.</p><p>Then sign in with your email ID and the first-time password they tell you. You will be asked to choose a new one.</p></>:["setup","reset"].includes(screen)?<>
+ {screen==="login"?<><h2>Volunteer login</h2><AccountForm done={()=>run()}/><div className="actions"><button onClick={()=>visit("/register")}>Register as a volunteer</button><button onClick={()=>visit("/forgot-password")}>Forgot password</button>{data.setup&&<button className="primary" onClick={()=>visit("/setup")}>Set up administrator</button>}</div></>:screen==="forgot-password"?<><h2>Forgot password</h2><p>Contact the Admin and give your volunteer number, such as V0007. They will reset your password.</p><p>Then sign in with your email ID and the first-time password they tell you. You will be asked to choose a new one.</p></>:["setup","reset"].includes(screen)?<>
  <h2>{screen==="setup"?"Create local administrator":"Reset password"}</h2>
  <form className="stack" onSubmit={submit(screen,back)}>
  {screen!=="reset"?<Field label="Phone number" type="tel" name="phone"/>:<input name="token" type="hidden" value={token}/>}
  {screen==="setup"&&<Field name="email" label="Administrator email" type="email"/>}
  <Field label="New password (8 characters minimum)" name="password" type="password"/>
  <button className="primary">{screen==="setup"?"Create administrator":"Save password"}</button></form></>:screen==="register"?<>
- <h2>L1 registration</h2>{data.leaders.length?<form className="stack" onSubmit={submit("register",back)}><Contact person/><label>Choose your L2<select required name="parent">{data.leaders.map(p=><option value={p.id} key={p.id}>{p.name} · {p.college}</option>)}</select></label><button className="primary">Send request</button></form>:<p>Registration opens when the organiser adds an L2 leader.</p>}</>:<>
+ <h2>Volunteer registration</h2><Register data={data} submit={submit} done={back}/></>:<>
  <h2>{info[screen]}</h2><Info page={screen} data={data}/></>}
  {screen!=="login"&&<button onClick={back}>Back to login</button>}
  </section></main><div className="links">{Object.entries(info).map(([k,v])=><a key={k} href={"/"+k}>{v}</a>)}</div></>
@@ -97,9 +98,9 @@ export default function Portal(){
  const logout=async()=>{await request({action:"logout"});location.replace("/")}
  if(!me)return <><Brand/>{message}<Public {...{data,run,submit,path,visit}}/></>
  if(me.mustChange)return <><Brand/>{message}<main className="narrow"><h1>Reset password</h1><p>Hello {me.name}. Choose your own password to continue.</p><AccountForm change first done={()=>run()}/><button onClick={logout}>Logout</button></main></>
- if(!me.terms)return <><Brand/>{message}<main className="narrow"><h1>Volunteer terms</h1><p style={{whiteSpace:"pre-wrap"}}>{data.terms||(data.test?"Test portal. Use fictional data only. ":"")+"Never collect money through personal accounts. Keep buyer details private."}</p><button className="primary" onClick={()=>run({action:"terms"})}>Accept terms and continue</button><button onClick={logout}>Logout</button></main></>
+ if(!me.terms)return <><Brand/>{message}<main className="narrow"><h1>Volunteer terms</h1><Terms data={data}/><button className="primary" onClick={()=>run({action:"terms"})}>Accept terms and continue</button><button onClick={logout}>Logout</button></main></>
  const admin=me.level==="Admin",global=admin||["L6","L8"].includes(me.level)
- const items=["Dashboard",...(admin?["Volunteers","Pending Approvals","Add volunteer","Import","Transactions","Needs review","Settings","Email queue","Audit log"]:["New Sale","My Sales",...(me.level!=="L1"?["My Team"]:[]),...(me.level==="L2"?["Pending Approvals"]:[]),...(["L4","L6","L8"].includes(me.level)?["Leaderboard"]:[]),"My ID Card","Resources"]),"Reports",...(admin||me.scanner?["Check-in"]:[]),"Change Password","Logout"]
+ const items=["Dashboard",...(admin?["Volunteers","Pending Approvals","Add volunteer","Import","Transactions","Needs review","Settings","Email queue","Audit log"]:["New Sale","My Sales",...(me.level!=="L1"?["My Team","Pending Approvals"]:[]),...(["L4","L6","L8"].includes(me.level)?["Leaderboard"]:[]),"My ID Card","Resources"]),"Reports",...(admin||me.scanner?["Check-in"]:[]),"Change Password","Logout"]
  const open=text||items.includes(page)||page==="Sale details"||page==="My Team"&&id
  const count={"Pending Approvals":data.pending,"Needs review":data.review}
  const screens={

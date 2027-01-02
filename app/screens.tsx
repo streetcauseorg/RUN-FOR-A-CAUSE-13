@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react"
-import {api,money,time,QR} from "./ui"
+import {api,money,time,Applicant,QR} from "./ui"
 import {useView,useList,Waiting} from "./live"
 
 const Sales=({rows,go})=>rows.length?<ul className="list">{rows.map(o=><li key={o.id}><button className="saleLine" onClick={()=>go("My Sales",o.id)}><span>{o.name}<small>{o.type} × {o.units} · {o.id} · {time(o.created)}</small></span><span>{money(o.units)}<small>{o.status}</small></span></button></li>)}</ul>:<p>No transactions found.</p>
@@ -53,7 +53,7 @@ export function Sale({id,run,busy,tell}:any){
 export function Requests({run,busy}:any){
  const list=useList("requests")
  if(!list.data)return <Waiting {...list}/>
- return <>{!list.data.rows.length&&<p>No pending requests.</p>}{list.data.rows.map(p=><section key={p.number}><h2>{p.name}</h2><p>{p.college}</p><div className="row">{["Approve","Reject"].map(decision=><button key={decision} disabled={busy} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</div></section>)}{list.pager}</>
+ return <>{!list.data.rows.length&&<p>No pending requests.</p>}{list.data.rows.map(p=><section key={p.number}><Applicant p={p}/><div className="row">{["Approve","Reject"].map(decision=><button key={decision} disabled={busy} onClick={()=>run({action:"decide",decision,number:p.number})}>{decision}</button>)}</div></section>)}{list.pager}</>
 }
 export function Export({global}:any){
  const [kind,set]=useState("All"),[start,from]=useState(""),[end,to]=useState("")

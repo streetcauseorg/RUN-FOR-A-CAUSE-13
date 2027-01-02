@@ -1,4 +1,4 @@
-from pg_fixture import postgres
+from pg_fixture import postgres,form
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -101,7 +101,7 @@ with postgres() as base,TemporaryDirectory() as tmp,sync_playwright() as pw:
   assert picky.post("login",401,login="9000000001",password="wrong-password",level="Admin")=={"role":None}
   picky.post("login",login="9000000001",password=password,level="L8")
   # registrations from one network
-  def apply(n,ip,ok=200):return Client(ip).post("register",ok,name=f"Applicant {n}",phone=f"92000{n:05d}",email=f"a{n}@example.test",college="Test",parent=ids["L2"],password=password)
+  def apply(n,ip,ok=200):return Client(ip).post("register",ok,name=f"Applicant {n}",phone=f"92000{n:05d}",email=f"a{n}@example.test",college="Test",parent=ids["L2"],password=password,**form)
   apply(1,"192.0.2.1");sql("UPDATE rfc13.limits SET n=59 WHERE key LIKE 'register:%' RETURNING key")
   apply(2,"192.0.2.1");apply(3,"192.0.2.1",400);apply(3,"192.0.2.2")
   assert not sql("SELECT 1 FROM rfc13.limits WHERE key LIKE '%192.0.2%' OR key LIKE '%203.0.113%'")
@@ -131,6 +131,17 @@ with postgres() as base,TemporaryDirectory() as tmp,sync_playwright() as pw:
     look=f"SELECT md5(coalesce(string_agg(t::text,'|' ORDER BY t::text),'')) AS h,count(*)::int AS n FROM rfc13.{table} t"
     assert sql(look)==query(fresh,look),table
    assert query(fresh,"SELECT nextval('rfc13.pass_number') AS n")[0]["n"]=="2"
+  # a backup from before registration at every level has no level or address, and still restores
+  import gzip
+  rows=[json.loads(x) for x in gzip.open(saved,"rt",encoding="utf-8")]
+  for item in rows:
+   for row in item.get("rows",[]):
+    if item["table"] in ("members","applications"):row.pop("address")
+    if item["table"]=="applications":row.pop("level");row.pop("accepted")
+  older=Path(tmp)/"older.gz"
+  with gzip.open(older,"wt",encoding="utf-8") as f:f.writelines(json.dumps(x)+"\n" for x in rows)
+  with postgres() as fresh:
+   node(fresh,"lib/restore.mjs",str(older));assert query(fresh,"SELECT DISTINCT level FROM rfc13.applications")==[{"level":"L1"}]
   # screens: addresses, Back, refresh, and pages that are not yours
   b=pw.chromium.launch();errors=[]
   def page(login,width=390):

@@ -25,9 +25,9 @@ Run npm run build after code changes. For isolated local testing with a developm
 
 1. Choose Set up administrator on the login page. This option is available only for the local setup host while no ADMIN user exists. Use a ten-digit phone and a unique test password. Sign in.
 2. Set the event details, approved public copy, terms and official HTTPS resource links in Settings.
-3. Add L8, L6, L4 and L2 in that order using Add volunteer. Assign each person to their immediate senior. L1 registration becomes available after an active L2 exists. Volunteers choose their level and sign in with their email ID. The level must match their account. Their first-time password is their mobile number, and they must replace it at first sign-in. To reset a volunteer, search for their number in Volunteers and choose Reset password.
+3. People can register at any level from the login page. One approval is enough: the senior they choose, one level up, approves them, and the Admin approves the L8. So start with the L8, then the L6, and so on. Admin can also decide any request, or create people directly with Add volunteer. Volunteers choose their level and sign in with their email ID. The level must match their account. Their first-time password is their mobile number, and they must replace it at first sign-in. To reset a volunteer, search for their number in Volunteers and choose Reset password.
 4. Alternatively use Import to preview a CSV or XLSX with Name, Phone, Email, College, Level and Reports to. Use an existing volunteer ID or a phone number for Reports to. A new parent in the same sheet must be referenced by phone. Imports are limited to 2,500 rows and 4 MB. Imported volunteers also sign in first with their email ID and mobile number.
-5. Register an L1, approve the request as the assigned L2, then sign in as the L1 and accept the terms.
+5. Register an L1, approve the request as the assigned L2, then sign in as the L1. Terms are accepted on the registration form. People added by Admin or Import accept them after their first sign-in.
 6. Create a sale. Open the checkout link on this computer and complete the test payment. Refresh status to see the ticket or receipt. Only a pass can be admitted. Use Check-in as an admin or assigned scanner. Loopback links are local to this computer.
 7. Compare team results and download reports from Reports. Reports use IST. Unrecorded historical timestamps are blank.
 
@@ -72,6 +72,6 @@ The five resource settings can also be supplied through RFC_L1_KIT, RFC_L2_KIT, 
 
 ## Verification
 
-Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py, python tests/reset.py, python tests/operations.py and python tests/public.py with ports 3021, 3018, 3022, 3023, 3024 and 3026 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
+Run npm test and npm run build. Python tests use Playwright Chromium and openpyxl. Run python tests/fullstack.py, python tests/accounts.py, python tests/payments.py, python tests/reset.py, python tests/operations.py, python tests/public.py and python tests/register.py with ports 3021, 3018, 3022, 3023, 3024, 3026 and 3028 free for temporary servers. The test harness starts an isolated PGlite PostgreSQL instance on loopback and overrides both connection URLs. Run python tests/preview.py with the local app running on 3014.
 
 The implementation is suitable for local evaluation. Outstanding work includes operational hosting, external provider verification, approved public content, scheduled backups, data retention, load testing on real hosting, event rehearsal, scanner reporting and leaderboard image generation.

@@ -1,5 +1,8 @@
 from contextlib import contextmanager
-import os,subprocess,socket
+import base64,os,subprocess,socket
+# The extra fields every registration needs. The server only looks at how the photo starts.
+photo=b"\xff\xd8\xff\xe0"+b"id"*200
+form=dict(address="1 Test Street, Hyderabad",proof=base64.b64encode(photo).decode(),accept="on")
 
 @contextmanager
 def postgres():
