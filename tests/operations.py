@@ -133,6 +133,12 @@ with postgres() as base,sync_playwright() as pw:
   admin.post("reassign",number=waiting[0]["number"],parent=ids["L2b"]);admin.post("decide",number=waiting[0]["number"],decision="Approve")
   assert "1 people and 1 requests" in admin.post("handover",id=ids["L2"],parent=ids["L2b"])
   other.post("decide",number=waiting[1]["number"],decision="Approve")
+  # everyone approved gets their login details, without the password itself
+  for who,level,hint in (("a10","L1","The one you chose when you registered."),("a11","L1","The one you chose when you registered.")):
+   letters=sql(f"SELECT subject,body FROM rfc13.mail WHERE email='{who}@example.test'");assert len(letters)==1,letters
+   text=letters[0]["body"];assert text.startswith("Dear Applicant "+who[1:]+",\n\nCongratulations!") and text.endswith("Street Cause") and password not in text
+   for line in ("Level: "+level,f"Email: {who}@example.test","Password: "+hint,"Sign in: "+url):assert line in text.split("\n"),(line,text)
+  for level in ("L8","L6","L4","L2","L1"):assert sql(f"SELECT 1 FROM rfc13.mail x JOIN rfc13.members m ON m.email=x.email AND m.level='{level}' WHERE x.body LIKE '%Level: {level}%Password: Your mobile number.%'"),level
   # replace the L6
   add("L6b",8,"L6",ids["L8"],False);admin.post("toggle",id=ids["L6"]);add("L6b",8,"L6",ids["L8"])
   admin.post("handover",id=ids["L6"],parent=ids["L6b"]);admin.post("toggle",False,id=ids["L6"])
