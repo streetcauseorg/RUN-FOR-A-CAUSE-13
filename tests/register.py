@@ -26,7 +26,7 @@ class Client:
   return b["rows"]
 with postgres() as env,sync_playwright() as pw:
  subprocess.run(["node","lib/create-account.mjs","9000000000","ADMIN"],env=env,input=password.encode(),check=True,capture_output=True)
- server=subprocess.Popen(["node","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3028"],env=dict(env,RFC_BASE_URL=url))
+ server=subprocess.Popen(["node","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3028"],env=dict(env,RFC_BASE_URL=url,RFC_PAYMENTS=""))
  try:
   for _ in range(40):
    try:urllib.request.urlopen(url+"/demo");break
@@ -75,6 +75,8 @@ with postgres() as env,sync_playwright() as pw:
    p=b.new_context(viewport=dict(width=390,height=844)).new_page();p.set_default_timeout(6000);p.on("pageerror",lambda e:errors.append(str(e)));return p
   p=page();p.goto(url);p.get_by_text("Register as a volunteer").wait_for();assert not p.locator("a[href='/demo']").count();p.get_by_text("Register as a volunteer").click();p.wait_for_url("**/register")
   assert p.locator("[name=level] option[disabled]").all_inner_texts()==["L6 (already filled)","L8 (already filled)"]
+  clean=lambda p:not any(t in p.inner_text("body").lower() for t in ("test portal","test environment","fictional","test payments"))
+  assert clean(p)
   p.select_option("[name=level]","L2");p.get_by_text("Your L4 must approve").wait_for()
   assert len(p.locator("[name=parent] option").all())==3
   p.select_option("[name=parent]",ids["L4"])
@@ -106,7 +108,7 @@ with postgres() as env,sync_playwright() as pw:
   # someone the Admin adds has not seen the terms yet
   admin.post("add",name="Added Person",phone="9000000030",email="p30@example.test",college="Test",level="L1",parent=ids["L2"])
   c=Client();c.post("login",login="p30@example.test",password="9000000030",level="L1");c.post("change",password="9000000030",next=password)
-  p=page();p.goto(url);p.select_option("[name=level]","L1");p.fill("[name=login]","p30@example.test");p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.get_by_text("Buyers pay online through this portal.",exact=False).wait_for();p.get_by_text("Accept terms and continue").click();p.wait_for_selector("nav")
+  p=page();p.goto(url);p.select_option("[name=level]","L1");p.fill("[name=login]","p30@example.test");p.fill("[name=password]",password);p.get_by_role("button",name="Sign in").click();p.get_by_text("Buyers pay online through this portal.",exact=False).wait_for();assert clean(p);p.get_by_text("Accept terms and continue").click();p.wait_for_selector("nav");assert clean(p)
   # on a computer
   p=b.new_page(viewport=dict(width=1440,height=900));p.goto(url+"/register");p.locator("[name=accept]").wait_for();p.screenshot(path="register-wide.png",full_page=True)
   assert not errors,errors

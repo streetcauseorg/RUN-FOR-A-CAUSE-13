@@ -2,7 +2,7 @@ import {useState} from "react"
 import {Field} from "./ui"
 
 // Used until the Admin writes the terms in Settings. One point on each line.
-export const terms=data=>data.terms||(data.test?"Test portal. Use fictional data only.\n":"")+`As a Street Cause member, I commit to selling the event passes.
+export const terms=data=>data.terms||`As a Street Cause member, I commit to selling the event passes.
 Buyers pay online through this portal. I will never collect money through personal accounts.
 I understand that the certificate for my work will be issued only if I meet my commitment.
 I understand I will face serious legal consequences if I misuse funds or communicate incorrect information.

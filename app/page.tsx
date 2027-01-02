@@ -16,7 +16,7 @@ function Public({data,run,submit,path,visit}){
  const token=new URLSearchParams(location.search).get("reset")||"",key=path.slice(1)
  const screen=Object.hasOwn(info,key)||["register","forgot-password"].includes(key)||key==="setup"&&data.setup?key:token?"reset":"login"
  const back=()=>visit("/")
- return <><main className={"wide entry"+(screen==="register"?" long":"")}><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal{data.test&&" · Test environment"}</p></div>
+ return <><main className={"wide entry"+(screen==="register"?" long":"")}><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal</p></div>
  <section className="panel">
  {screen==="login"?<><h2>Volunteer login</h2><AccountForm done={()=>run()}/><div className="actions"><button onClick={()=>visit("/register")}>Register as a volunteer</button><button onClick={()=>visit("/forgot-password")}>Forgot password</button>{data.setup&&<button className="primary" onClick={()=>visit("/setup")}>Set up administrator</button>}</div></>:screen==="forgot-password"?<><h2>Forgot password</h2><p>Contact the Admin and give your volunteer number, such as V0007. They will reset your password.</p><p>Then sign in with your email ID and the first-time password they tell you. You will be asked to choose a new one.</p></>:["setup","reset"].includes(screen)?<>
  <h2>{screen==="setup"?"Create local administrator":"Reset password"}</h2>
@@ -125,7 +125,7 @@ export default function Portal(){
   "Audit log":()=><Audit/>,
   "Check-in":()=><CheckIn {...{submit,busy}}/>
  }
- return <Version.Provider value={version}>{data.test&&<div className="demo">Test portal · {me.name} · {me.level} · {data.mode}</div>}<Brand/>
+ return <Version.Provider value={version}>{data.test&&<div className="demo">Test payments · {me.name} · {me.level} · {data.mode}</div>}<Brand/>
  <div className="shell has-js"><nav><button className="menu-button" aria-expanded={menu} onClick={()=>toggle(!menu)}>Menu</button><ul className={menu?"open":""}>{items.map(item=><li key={item}><a aria-current={item===page?"page":undefined} href={addresses[item]||"/"} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();item==="Logout"?logout():go(item)}}>{item}{item in count&&(item==="Pending Approvals"||count[item]>0)?" ("+count[item]+")":""}</a></li>)}</ul></nav>
  <main>{message}<h1>{open?page:"Page not available"}</h1>
  {!open?<><p>This page is not part of your account.</p><button onClick={()=>go("Dashboard")}>Go to Dashboard</button></>:text?<Info page={text} data={data}/>:screens[page]()}
