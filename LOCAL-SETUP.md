@@ -55,7 +55,7 @@ To restore, create an empty database, set DIRECT_URL to it, run npm run db:migra
 
 Point a free uptime monitor at https://YOUR-SITE/api/health and ask it to check every 5 minutes. It answers 503 when the database stops, or when the scheduler has not run for 10 minutes. Server errors, emails that failed for good and payments needing review are listed in Needs review and emailed to the Admin's address.
 
-SMTP_HOST, SMTP_USER, SMTP_PASS and RFC_BASE_URL switch on email. Delivery uses TLS on port 465. Once they are set, emails are sent automatically, so use a test mailbox and made-up people until launch. RFC_BASE_URL must be the public address, because it is used in the links. Real delivery has not been tested.
+SMTP_HOST, SMTP_USER, SMTP_PASS and RFC_BASE_URL switch on email. Delivery uses TLS on port 465. More accounts can share the work as SMTP_USER_2 and SMTP_PASS_2, up to 5. An account that is refused or reaches its daily limit is skipped for an hour. SMTP_FROM_NAME sets the sender name. Once they are set, emails are sent automatically, so use a test mailbox and made-up people until launch. RFC_BASE_URL must be the public address, because it is used in the links. Real delivery has not been tested.
 
 The scheduler at /api/cron also sends waiting emails and retries failures. On Supabase, enable the pg_cron and pg_net extensions, then run this in the SQL editor with your own address and secret.
 

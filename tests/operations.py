@@ -3,25 +3,30 @@ from playwright.sync_api import sync_playwright
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
-import json,openpyxl,secrets,socketserver,subprocess,threading,time,urllib.error,urllib.request
+import base64,json,openpyxl,secrets,socketserver,subprocess,threading,time,urllib.error,urllib.request
 url="http://127.0.0.1:3024"
 password=secrets.token_hex(12)
 sent,down=[],set()
+# The first account is refused and the third has reached its daily limit, so the second must do the work.
+banned,spent,used={"one@example.test"},{"three@example.test"},set()
 class Smtp(socketserver.StreamRequestHandler):
  def handle(self):
   say=lambda s:self.wfile.write((s+"\r\n").encode())
-  say("220 test");to=""
+  say("220 test");to="";user=""
   while line:=self.rfile.readline().decode().strip():
    word=line.upper()
    if word.startswith("EHLO"):say("250-test");say("250 AUTH PLAIN LOGIN")
-   elif word.startswith("AUTH"):say("235 ok")
+   elif word.startswith("AUTH"):
+    _,user,secret=base64.b64decode(line.split()[2]).decode().split("\0")
+    say("235 ok" if secret=="abcdefgh" and user not in banned else "535 5.7.8 refused")
+   elif word.startswith("MAIL") and user in spent:say("550 5.4.5 daily limit")
    elif word.startswith("RCPT"):
     to=line.split("<")[1].split(">")[0]
     say("451 try later" if to in down else "250 ok")
    elif word=="DATA":
     say("354 go");body=b""
     while (part:=self.rfile.readline())!=b".\r\n":body+=part
-    sent.append((to,body.decode()));say("250 ok")
+    sent.append((to,body.decode()));used.add(user);say("250 ok")
    elif word=="QUIT":say("221 bye");return
    else:say("250 ok")
 class Server(socketserver.ThreadingTCPServer):daemon_threads=True
@@ -29,7 +34,7 @@ smtp=Server(("127.0.0.1",0),Smtp)
 threading.Thread(target=smtp.serve_forever,daemon=True).start()
 with postgres() as base,sync_playwright() as pw:
  env=dict(base,RFC_PAYMENTS="sandbox",RFC_BASE_URL=url,CRON_SECRET="c"*20)
- mailing=dict(env,SMTP_HOST="127.0.0.1",SMTP_USER="portal@example.test",SMTP_PASS="x",SMTP_STUB=str(smtp.server_address[1]),NODE_OPTIONS="--import "+Path("tests/support/smtp.mjs").resolve().as_uri())
+ mailing=dict(env,SMTP_HOST="127.0.0.1",SMTP_USER="one@example.test",SMTP_PASS="abcdefgh",SMTP_USER_2="two@example.test",SMTP_PASS_2="ab cd ef gh",SMTP_USER_3="three@example.test",SMTP_PASS_3="abcdefgh",SMTP_FROM_NAME="Street Cause",SMTP_STUB=str(smtp.server_address[1]),NODE_OPTIONS="--import "+Path("tests/support/smtp.mjs").resolve().as_uri())
  def sql(q):
   r=subprocess.run(["node","tests/support/query.mjs",q],env=env,capture_output=True,text=True,encoding="utf-8")
   assert r.returncode==0,r.stderr[-400:]
@@ -108,6 +113,16 @@ with postgres() as base,sync_playwright() as pw:
   page=admin.post("mails",state="Sent",search="BULK",page=2)
   assert len(page["rows"])==50 and not page["more"] and "body" not in page["rows"][0]
   seller.post("mails",False)
+  # only the working account sent anything, under the chosen name
+  assert used=={"two@example.test"} and all("From: Street Cause <two@example.test>" in m for _,m in sent)
+  # when no account works the email waits without using up a try, then goes out
+  def send():
+   r=subprocess.run(["node","--input-type=module","-e","import {database} from './lib/db.mjs';import {sendDue} from './lib/mail.mjs';const d=await database();console.log(JSON.stringify(await sendDue(d)));process.exit()"],env=mailing,capture_output=True,text=True);assert r.returncode==0,r.stderr;return json.loads(r.stdout)
+  sql("INSERT INTO rfc13.mail(email,subject,body,created) VALUES('wait@example.test','s','b',1) RETURNING id")
+  waiting_mail=lambda:sql("SELECT state,tries,due FROM rfc13.mail WHERE email='wait@example.test'")[0]
+  banned.add("two@example.test");assert send()["sent"]==0
+  row=waiting_mail();assert row["state"]=="Queued" and row["tries"]==0 and int(row["due"])>time.time()*1000+3000000,row
+  banned.discard("two@example.test");sql("UPDATE rfc13.mail SET due=0 WHERE email='wait@example.test' RETURNING id");assert send()["sent"]>=1 and waiting_mail()["state"]=="Sent"
   # edit: clashes refused, first-time password follows the phone, sign-in moves with it
   add("new",7,"L1",ids["L2"])
   details=dict(name="Renamed",email="renamed@example.test",college="New College")
