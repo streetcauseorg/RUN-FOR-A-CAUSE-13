@@ -11,7 +11,7 @@ try:
   page.goto('http://127.0.0.1:3025')
   page.get_by_text('Service reference: DB_URL_MISSING').wait_for()
   page.get_by_text('Try again').click()
-  page.get_by_text('Open demo').click()
+  assert not page.locator('a[href="/demo"]').count();page.goto(page.url.split('/',3)[0]+'//'+page.url.split('/',3)[2]+'/demo')
   page.locator('.bib strong').wait_for()
   print("No-database fallback, retry and demo passed")
   b.close()

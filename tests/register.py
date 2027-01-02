@@ -73,7 +73,7 @@ with postgres() as env,sync_playwright() as pw:
   b=pw.chromium.launch();errors=[]
   def page():
    p=b.new_context(viewport=dict(width=390,height=844)).new_page();p.set_default_timeout(6000);p.on("pageerror",lambda e:errors.append(str(e)));return p
-  p=page();p.goto(url);p.get_by_text("Register as a volunteer").click();p.wait_for_url("**/register")
+  p=page();p.goto(url);p.get_by_text("Register as a volunteer").wait_for();assert not p.locator("a[href='/demo']").count();p.get_by_text("Register as a volunteer").click();p.wait_for_url("**/register")
   assert p.locator("[name=level] option[disabled]").all_inner_texts()==["L6 (already filled)","L8 (already filled)"]
   p.select_option("[name=level]","L2");p.get_by_text("Your L4 must approve").wait_for()
   assert len(p.locator("[name=parent] option").all())==3

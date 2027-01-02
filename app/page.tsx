@@ -16,7 +16,7 @@ function Public({data,run,submit,path,visit}){
  const token=new URLSearchParams(location.search).get("reset")||"",key=path.slice(1)
  const screen=Object.hasOwn(info,key)||["register","forgot-password"].includes(key)||key==="setup"&&data.setup?key:token?"reset":"login"
  const back=()=>visit("/")
- return <><main className={"wide entry"+(screen==="register"?" long":"")}><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal{data.test&&" · Test environment"}</p>{data.test&&<a href="/demo">Explore the sample portal →</a>}</div>
+ return <><main className={"wide entry"+(screen==="register"?" long":"")}><div><small>STREET CAUSE · RFC 13</small><h1>Run for a Cause 13</h1><p>{data.event} · {data.venue}</p><p>Volunteer portal{data.test&&" · Test environment"}</p></div>
  <section className="panel">
  {screen==="login"?<><h2>Volunteer login</h2><AccountForm done={()=>run()}/><div className="actions"><button onClick={()=>visit("/register")}>Register as a volunteer</button><button onClick={()=>visit("/forgot-password")}>Forgot password</button>{data.setup&&<button className="primary" onClick={()=>visit("/setup")}>Set up administrator</button>}</div></>:screen==="forgot-password"?<><h2>Forgot password</h2><p>Contact the Admin and give your volunteer number, such as V0007. They will reset your password.</p><p>Then sign in with your email ID and the first-time password they tell you. You will be asked to choose a new one.</p></>:["setup","reset"].includes(screen)?<>
  <h2>{screen==="setup"?"Create local administrator":"Reset password"}</h2>
@@ -93,7 +93,7 @@ export default function Portal(){
   run({...Object.fromEntries(new FormData(form)),action},done||(()=>form.reset()))
  }
  const message=<div role="status" className="message">{busy?"Working...":notice}</div>
- if(!data)return <><Brand/><main className="narrow"><section className="panel"><h1>RFC 13</h1>{notice?<><h2>Volunteer portal unavailable</h2><p role="alert">{notice}</p><button className="primary" onClick={retry}>Try again</button><p>While you wait, you can explore the sample portal. It uses fictional records and cannot accept payments.</p><a className="button" href="/demo">Open demo</a></>:<p>Loading portal...</p>}</section></main></>
+ if(!data)return <><Brand/><main className="narrow"><section className="panel"><h1>RFC 13</h1>{notice?<><h2>Volunteer portal unavailable</h2><p role="alert">{notice}</p><button className="primary" onClick={retry}>Try again</button></>:<p>Loading portal...</p>}</section></main></>
  const {me}=data
  const logout=async()=>{await request({action:"logout"});location.replace("/")}
  if(!me)return <><Brand/>{message}<Public {...{data,run,submit,path,visit}}/></>
